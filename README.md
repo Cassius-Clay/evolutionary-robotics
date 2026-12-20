@@ -1,11 +1,13 @@
-# Ludobots — Single Hill Climber
+# Ludobots — Parallel Hill Climber
 
 ```sh
-python3 search.py --seed 9 --generations 99
+python3 search.py --seed 9 --population 5 --generations 19 --workers 4
 ```
 
-The first candidate has six random weights. For each generation, the program copies the current parent, rerolls one weight uniformly in [−1, 1], and evaluates the child. The child replaces its parent only if its signed x displacement is lower. An initial evaluation plus 99 children gives 100 evaluations.
+Each lineage starts with six random weights. In each generation, each parent produces one child by rerolling one weight uniformly in [−1, 1]. The child replaces its own parent only when its signed x displacement is lower. This command uses 100 physics evaluations, consisting of five initial parents and five children per generation for 19 generations.
 
-The complete history and replayable brains are saved in `data/hillclimber/`. Generate the model files with `python3 generate.py`, then use `python3 simulate.py --brain data/hillclimber/best.nndf` to replay the winner. Substitute `initial.nndf` to see where the same lineage started. The related `randomsearch` branch samples independent controllers.
+The main process draws weights and applies selection in lineage order. Workers each open their own PyBullet client and write each controller into its own temporary directory. Use `--workers 1` to run the same experiment in sequence. The `hillclimber` branch runs one lineage and the `randomsearch` branch samples independent controllers.
 
-[Ludobots L. The Hill Climber](https://www.reddit.com/r/ludobots/wiki/hillclimber/)
+The complete history and replayable brains are saved in `data/parallelhc/`. Generate the model files with `python3 generate.py`, then use `python3 simulate.py --brain data/parallelhc/best.nndf` to replay the winner. Substitute `initial.nndf` to replay the winner’s starting controller.
+
+[Ludobots M. The Parallel Hill Climber](https://www.reddit.com/r/ludobots/wiki/parallelhc/)
