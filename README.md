@@ -1,5 +1,7 @@
 # Ludobots Project 11 — Marching to the Beat
 
+The continuation includes [Projects 12–17, the graduate DiffLudobots track, and replication commands](research/README.md).
+
 This final-project experiment adds a central pattern generator to the quadruped from Project 10. When enabled, a sine wave takes the torso touch channel's place in the controller. The other eight contact channels remain connected. The trace keeps both the real torso contact and the value supplied to the neural net.
 
 At seed 14, run the contact-only, slow-rhythm, and fast-rhythm conditions with 110 evaluations each. Every controller gets 1,000 physics steps, a 0.2-radian motor range, and a 12 N·m torque limit per joint. Lower signed x indicates more leftward displacement.

@@ -17,7 +17,8 @@ def create_assets(directory, body="robot"):
     return world, model
 
 
-def evaluate(weights, *, assets, body="robot", motor_range=None, cpg_cycles=0.0):
+def evaluate(weights, *, assets, body="robot", motor_range=None, cpg_cycles=0.0, floor_friction=None,
+             start_yaw=0.0, disabled_leg=None, disable_after=500):
     with TemporaryDirectory(prefix="ludobots-brain-") as directory:
         brain = Path(directory) / "brain.nndf"
         write_dense_brain(brain, weights, body=body)
@@ -28,10 +29,21 @@ def evaluate(weights, *, assets, body="robot", motor_range=None, cpg_cycles=0.0)
             world, model = assets
             simulation = Simulation(client, body, brain_file=brain, world_file=world, robot_file=model,
                                     motor_range=motor_range, cpg_cycles=cpg_cycles)
+            if floor_friction is not None:
+                p.changeDynamics(simulation.world.floor, -1, lateralFriction=floor_friction, physicsClientId=client)
             start_x = simulation.robot.position()[0]
+            if start_yaw:
+                p.resetBasePositionAndOrientation(simulation.robot.body_id, simulation.robot.position(),
+                                                  p.getQuaternionFromEuler((0, 0, start_yaw)), physicsClientId=client)
             forces = (TORQUE_LIMIT,) * len(LAYOUTS[body].joints)
-            for _ in range(STEPS):
-                last = simulation.step(None, forces)
+            damaged_forces = forces
+            if disabled_leg is not None:
+                damaged_forces = tuple(0.0 if f"{disabled_leg}Leg" in joint else TORQUE_LIMIT
+                                       for joint in LAYOUTS[body].joints)
+                if damaged_forces == forces or not 0 <= disable_after < STEPS:
+                    raise ValueError("Specify an existing leg and a fault step within the rollout.")
+            for step in range(STEPS):
+                last = simulation.step(None, forces if step < disable_after else damaged_forces)
             return last.position[0] - start_x
         finally:
             p.disconnect(client)
