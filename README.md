@@ -1,13 +1,21 @@
-# Ludobots — Parallel Hill Climber
+# Ludobots Project 10 — The Quadruped
+
+Four upper legs extend from the torso. An upper hinge and a knee on each leg move in a vertical plane. The body has nine touch inputs, eight joint outputs, and a dense 9 × 8 matrix of synapse weights.
+
+Run the course-sized search with 10 lineages and 10 generations. An initial evaluation per lineage gives 110 evaluations. The target range scales each neural output in radians. The seed, body, floor, 1,000 steps per trial, and 12 N·m motor limit stay fixed in this comparison.
 
 ```sh
-python3 search.py --seed 9 --population 5 --generations 19 --workers 4
+python3 search.py --seed 10 --motor-range 0.2 --output-dir data/range-0.2
+python3 search.py --seed 10 --motor-range 1 --output-dir data/range-1
 ```
 
-Each lineage starts with six random weights. In each generation, each parent produces one child by rerolling one weight uniformly in [−1, 1]. The child replaces its own parent only when its signed x displacement is lower. This command uses 100 physics evaluations, consisting of five initial parents and five children per generation for 19 generations.
+The physics simulation reports the torso’s signed x displacement. Lower values indicate more leftward travel. Search uses separate PyBullet clients and writes `results.json`, `initial.nndf` and `best.nndf` in each run directory. Use `--workers 1` for serial evaluation.
 
-The main process draws weights and applies selection in lineage order. Workers each open their own PyBullet client and write each controller into its own temporary directory. Use `--workers 1` to run the same experiment in sequence. The `hillclimber` branch runs one lineage and the `randomsearch` branch samples independent controllers.
+```sh
+python3 generate.py --body quadruped --seed 10
+python3 simulate.py --body quadruped --brain data/range-1/best.nndf --motor-range 1
+```
 
-The complete history and replayable brains are saved in `data/parallelhc/`. Generate the model files with `python3 generate.py`, then use `python3 simulate.py --brain data/parallelhc/best.nndf` to replay the winner. Substitute `initial.nndf` to replay the winner’s starting controller.
+For numerical replay, add `--headless --data-dir data/replay`. `quadruped-traces.npz` contains the named sensors and joints, per-step contact values, commanded and measured joint angles, and the torso trajectory. Use the same `--motor-range` for evaluation and replay. `--body robot` retains the two-legged body and its original 1-radian range.
 
-[Ludobots M. The Parallel Hill Climber](https://www.reddit.com/r/ludobots/wiki/parallelhc/)
+[Ludobots N. The Quadruped](https://www.reddit.com/r/ludobots/wiki/quadruped/)

@@ -7,8 +7,8 @@ from generate import WEIGHT_SHAPE
 
 def mutate(parent, generator):
     child = parent.copy()
-    sensor = int(generator.integers(WEIGHT_SHAPE[0]))
-    motor = int(generator.integers(WEIGHT_SHAPE[1]))
+    sensor = int(generator.integers(parent.shape[0]))
+    motor = int(generator.integers(parent.shape[1]))
     child[sensor, motor] = generator.uniform(-1, 1)
     return child, {"sensor": sensor, "motor": motor, "weight": float(child[sensor, motor])}
 
@@ -18,8 +18,9 @@ def evolve(
     population: int,
     generations: int,
     evaluate_batch: Callable[[Sequence[np.ndarray]], Sequence[float]],
+    weight_shape: tuple[int, int] = WEIGHT_SHAPE,
 ):
-    parents = [generator.uniform(-1, 1, WEIGHT_SHAPE) for _ in range(population)]
+    parents = [generator.uniform(-1, 1, weight_shape) for _ in range(population)]
     scores = list(evaluate_batch(parents))
     initial = [
         {"lineage": index + 1, "fitness": scores[index], "weights": parent.tolist()}

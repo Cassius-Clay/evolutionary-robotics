@@ -1,7 +1,7 @@
 import pybullet as p
 
-from generate import body_path
-from motors import JOINT_NAMES, JointMotor, command_motors
+from generate import LAYOUTS, body_path
+from motors import JointMotor, command_motors
 from pyrosim.neuralNetwork import NEURAL_NETWORK
 from sensors import TouchSensor
 
@@ -9,6 +9,7 @@ from sensors import TouchSensor
 class Robot:
     def __init__(self, client, body, brain_file=None, filename=None):
         self.client = client
+        self.layout = LAYOUTS.get(body)
         model = body_path(body) if filename is None else filename
         self.body_id = p.loadURDF(str(model), physicsClientId=client)
         count = p.getNumJoints(self.body_id, physicsClientId=client)
@@ -32,14 +33,14 @@ class Robot:
     def think(self, contacts, probe_angle):
         self.brain.Update(contacts, probe_angle)
         targets = self.brain.Motor_Targets()
-        return tuple(targets[name] for name in JOINT_NAMES)
+        return tuple(targets[name] for name in self.layout.joints)
 
     def act(self, targets, forces):
-        joints = tuple(self.motors[name].index for name in JOINT_NAMES)
+        joints = tuple(self.motors[name].index for name in self.layout.joints)
         command_motors(self.client, self.body_id, joints, targets, forces)
 
     def angles(self):
-        return tuple(self.motors[name].angle() for name in JOINT_NAMES)
+        return tuple(self.motors[name].angle() for name in self.layout.joints)
 
     def position(self):
         return p.getBasePositionAndOrientation(self.body_id, physicsClientId=self.client)[0]

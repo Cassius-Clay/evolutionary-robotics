@@ -5,7 +5,7 @@ import numpy as np
 import pybullet as p
 
 from constants import DISPLAY_DELAY, STEPS
-from generate import WORLD_FILE
+from generate import FEET, WORLD_FILE
 from motors import save_motor_data
 from robot import Robot
 from sensors import TORSO_TOUCH_FILE, TOUCH_FILES, save_touch
@@ -14,29 +14,34 @@ from world import World
 
 class Observation(NamedTuple):
     contacts: dict[str, int]
-    targets: tuple[float, float]
-    angles: tuple[float, float]
+    targets: tuple[float, ...]
+    angles: tuple[float, ...]
     position: tuple[float, float, float]
 
 
 class Simulation:
-    def __init__(self, client, body, brain_file=None, probe_angle=None, *, world_file=WORLD_FILE, robot_file=None):
+    def __init__(self, client, body, brain_file=None, probe_angle=None, *, world_file=WORLD_FILE,
+                 robot_file=None, motor_range=None):
         self.client = client
+        self.body = body
         self.world = World(client, world_file)
         self.robot = Robot(client, body, brain_file, robot_file)
-        self.instrumented = body == "robot"
+        self.layout = self.robot.layout
+        self.motor_range = self.layout.motor_range if motor_range is None and self.layout else motor_range
         self.probe_angle = probe_angle
 
     def step(self, targets, forces):
-        if self.instrumented and targets is not None:
+        if self.layout and targets is not None:
             self.robot.act(targets, forces)
         p.stepSimulation(physicsClientId=self.client)
-        if not self.instrumented:
+        if self.layout is None:
             return None
 
         contacts = self.robot.sense()
         if targets is None:
             targets = self.robot.think(contacts, self.probe_angle)
+            if self.probe_angle is None:
+                targets = tuple(target * self.motor_range for target in targets)
             self.robot.act(targets, forces)
         return Observation(contacts, tuple(targets), self.robot.angles(), self.robot.position())
 
@@ -54,6 +59,11 @@ class Simulation:
                 observation = self.step(None if targets is None else targets[index], forces)
                 if observation is None:
                     print(index + 1, flush=True)
+                elif self.body == "quadruped":
+                    records.append(observation)
+                    feet = " ".join(f"{observation.contacts[name]:+d}" for name in FEET)
+                    travelled = observation.position[0] - initial_position[0]
+                    print(f"{index + 1:4d}  Feet {feet}  Signed x {travelled:+.3f} m", flush=True)
                 else:
                     records.append(observation)
                     torso = observation.contacts["Torso"]
@@ -70,15 +80,24 @@ class Simulation:
         except KeyboardInterrupt:
             pass
 
-        if records:
+        if not records:
+            return
+        positions = np.array([initial_position, *(item.position for item in records)])
+        targets = np.array([item.targets for item in records])
+        angles = np.array([item.angles for item in records])
+        if self.body == "quadruped":
+            data_dir.mkdir(parents=True, exist_ok=True)
+            sensors = self.layout.sensors
+            np.savez_compressed(
+                data_dir / "quadruped-traces.npz", sensors=sensors, joints=self.layout.joints,
+                contacts=np.array([[item.contacts[name] for name in sensors] for item in records], dtype=np.int8),
+                targets=targets, angles=angles, positions=positions,
+            )
+        else:
             contacts = np.array([[item.contacts[name] for name in TOUCH_FILES] for item in records], dtype=np.int8)
-            positions = np.array([initial_position, *(item.position for item in records)])
             save_touch(data_dir, contacts)
             torso = np.array([item.contacts["Torso"] for item in records], dtype=np.int8)
             np.save(data_dir / TORSO_TOUCH_FILE, torso, allow_pickle=False)
-            save_motor_data(
-                data_dir, np.array([item.targets for item in records]),
-                np.array([item.angles for item in records]), positions,
-            )
-            x_travel = positions[-1, 0] - positions[0, 0]
-            print(f"Net x travel after {len(records)} steps: {x_travel:+.3f} m")
+            save_motor_data(data_dir, targets, angles, positions)
+        x_travel = positions[-1, 0] - positions[0, 0]
+        print(f"Net x travel after {len(records)} steps: {x_travel:+.3f} m")
