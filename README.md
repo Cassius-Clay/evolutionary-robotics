@@ -1,21 +1,27 @@
-# Ludobots Project 10 — The Quadruped
+# Ludobots Project 11 — Marching to the Beat
 
-Four upper legs extend from the torso. An upper hinge and a knee on each leg move in a vertical plane. The body has nine touch inputs, eight joint outputs, and a dense 9 × 8 matrix of synapse weights.
+This final-project experiment adds a central pattern generator to the quadruped from Project 10. When enabled, a sine wave takes the torso touch channel's place in the controller. The other eight contact channels remain connected. The trace keeps both the real torso contact and the value supplied to the neural net.
 
-Run the course-sized search with 10 lineages and 10 generations. An initial evaluation per lineage gives 110 evaluations. The target range scales each neural output in radians. The seed, body, floor, 1,000 steps per trial, and 12 N·m motor limit stay fixed in this comparison.
-
-```sh
-python3 search.py --seed 10 --motor-range 0.2 --output-dir data/range-0.2
-python3 search.py --seed 10 --motor-range 1 --output-dir data/range-1
-```
-
-The physics simulation reports the torso’s signed x displacement. Lower values indicate more leftward travel. Search uses separate PyBullet clients and writes `results.json`, `initial.nndf` and `best.nndf` in each run directory. Use `--workers 1` for serial evaluation.
+At seed 14, run the contact-only, slow-rhythm, and fast-rhythm conditions with 110 evaluations each. Every controller gets 1,000 physics steps, a 0.2-radian motor range, and a 12 N·m torque limit per joint. Lower signed x indicates more leftward displacement.
 
 ```sh
-python3 generate.py --body quadruped --seed 10
-python3 simulate.py --body quadruped --brain data/range-1/best.nndf --motor-range 1
+for cycles in 0 2 8; do
+    python3 search.py --seed 14 --cpg-cycles "$cycles" --output-dir "data/cpg/seed-14/cycles-$cycles"
+done
 ```
 
-For numerical replay, add `--headless --data-dir data/replay`. `quadruped-traces.npz` contains the named sensors and joints, per-step contact values, commanded and measured joint angles, and the torso trajectory. Use the same `--motor-range` for evaluation and replay. `--body robot` retains the two-legged body and its original 1-radian range.
+The paired experiment uses seeds 11 through 16. At each seed the three variants start with the same weight matrices and receive the same sequence of mutation draws. Each variant evolves its own controllers. The runs save their best controller, its ancestor, and all evaluated scores and mutation decisions to the output directory.
 
-[Ludobots N. The Quadruped](https://www.reddit.com/r/ludobots/wiki/quadruped/)
+Replay a winner with its original rhythm setting. The analysis plots the input wave, foot contact, and signed x trajectory from the resulting trace.
+
+```sh
+python3 generate.py --body quadruped --seed 14
+python3 simulate.py --body quadruped --headless --cpg-cycles 8 \
+    --brain data/cpg/seed-14/cycles-8/best.nndf --data-dir data/replay-14-fast
+python3 analyze.py --body quadruped --data-dir data/replay-14-fast --output data/replay-14-fast/trace.png
+```
+
+`--cpg-cycles` gives the number of input oscillations over 1,000 physics steps. Zero uses the original torso contact. Omit `--headless` to watch the PyBullet replay.
+
+- [Ludobots O. The Final Project, Marching to the Beat](https://www.reddit.com/r/ludobots/wiki/finalproject/)
+- [Ludobots Q. A/B Testing](https://www.reddit.com/r/ludobots/wiki/abtesting/)

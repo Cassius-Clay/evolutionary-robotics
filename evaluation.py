@@ -17,7 +17,7 @@ def create_assets(directory, body="robot"):
     return world, model
 
 
-def evaluate(weights, *, assets, body="robot", motor_range=None):
+def evaluate(weights, *, assets, body="robot", motor_range=None, cpg_cycles=0.0):
     with TemporaryDirectory(prefix="ludobots-brain-") as directory:
         brain = Path(directory) / "brain.nndf"
         write_dense_brain(brain, weights, body=body)
@@ -27,7 +27,7 @@ def evaluate(weights, *, assets, body="robot", motor_range=None):
         try:
             world, model = assets
             simulation = Simulation(client, body, brain_file=brain, world_file=world, robot_file=model,
-                                    motor_range=motor_range)
+                                    motor_range=motor_range, cpg_cycles=cpg_cycles)
             start_x = simulation.robot.position()[0]
             forces = (TORQUE_LIMIT,) * len(LAYOUTS[body].joints)
             for _ in range(STEPS):

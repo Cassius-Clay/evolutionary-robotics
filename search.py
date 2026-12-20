@@ -24,7 +24,9 @@ def main():
     parser.add_argument("--generations", type=int, default=10)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--motor-range", type=float, help="neural target range in radians, overriding the body's default")
-    parser.add_argument("--output-dir", type=Path, default=DATA_DIRECTORY / "quadruped-search")
+    parser.add_argument("--cpg-cycles", type=float, default=0.0,
+                        help="rhythm cycles per 1000 physics steps, or 0 for torso touch feedback")
+    parser.add_argument("--output-dir", type=Path, default=DATA_DIRECTORY / "final-project")
     args = parser.parse_args()
     if args.generations < 0 or args.seed < 0:
         parser.error("Use nonnegative seed and generation values.")
@@ -32,13 +34,15 @@ def main():
         parser.error("Population and worker counts must be positive.")
     if args.motor_range is not None and (not isfinite(args.motor_range) or args.motor_range <= 0):
         parser.error("--motor-range must be positive and finite.")
+    if not isfinite(args.cpg_cycles) or args.cpg_cycles < 0:
+        parser.error("--cpg-cycles must be finite and nonnegative.")
 
     layout = LAYOUTS[args.body]
     motor_range = layout.motor_range if args.motor_range is None else args.motor_range
     workers = min(args.population, args.workers)
     with TemporaryDirectory(prefix="ludobots-assets-") as directory:
         assets = create_assets(Path(directory), args.body)
-        score = partial(evaluate, assets=assets, body=args.body, motor_range=motor_range)
+        score = partial(evaluate, assets=assets, body=args.body, motor_range=motor_range, cpg_cycles=args.cpg_cycles)
         executor = ProcessPoolExecutor(max_workers=workers) if workers > 1 else nullcontext()
         with executor as pool:
             map_candidates = pool.map if pool else map
@@ -50,7 +54,7 @@ def main():
                             layout.weight_shape)
     report.update(
         method="parallel hill climber", seed=args.seed, steps=STEPS, torque_limit=TORQUE_LIMIT, workers=workers,
-        body=args.body, motor_range=motor_range,
+        body=args.body, motor_range=motor_range, cpg_cycles=args.cpg_cycles,
         fitness="Signed x displacement in metres. Lower is better.",
     )
     write_results(args.output_dir, report)

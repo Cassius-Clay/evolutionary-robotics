@@ -1,4 +1,5 @@
 import time
+from math import sin, tau
 from typing import NamedTuple
 
 import numpy as np
@@ -17,11 +18,12 @@ class Observation(NamedTuple):
     targets: tuple[float, ...]
     angles: tuple[float, ...]
     position: tuple[float, float, float]
+    torso_input: float
 
 
 class Simulation:
     def __init__(self, client, body, brain_file=None, probe_angle=None, *, world_file=WORLD_FILE,
-                 robot_file=None, motor_range=None):
+                 robot_file=None, motor_range=None, cpg_cycles=0.0):
         self.client = client
         self.body = body
         self.world = World(client, world_file)
@@ -29,6 +31,8 @@ class Simulation:
         self.layout = self.robot.layout
         self.motor_range = self.layout.motor_range if motor_range is None and self.layout else motor_range
         self.probe_angle = probe_angle
+        self.cpg_cycles = cpg_cycles
+        self.step_index = 0
 
     def step(self, targets, forces):
         if self.layout and targets is not None:
@@ -38,12 +42,19 @@ class Simulation:
             return None
 
         contacts = self.robot.sense()
+        torso_input = float(contacts["Torso"])
         if targets is None:
-            targets = self.robot.think(contacts, self.probe_angle)
+            inputs = contacts
+            if self.cpg_cycles:
+                phase = ((self.step_index / STEPS) * self.cpg_cycles) % 1.0
+                torso_input = sin(tau * phase)
+                inputs = {**contacts, "Torso": torso_input}
+            targets = self.robot.think(inputs, self.probe_angle)
             if self.probe_angle is None:
                 targets = tuple(target * self.motor_range for target in targets)
             self.robot.act(targets, forces)
-        return Observation(contacts, tuple(targets), self.robot.angles(), self.robot.position())
+        self.step_index += 1
+        return Observation(contacts, tuple(targets), self.robot.angles(), self.robot.position(), torso_input)
 
     def run(self, targets, forces, data_dir, headless):
         if not headless:
@@ -92,6 +103,7 @@ class Simulation:
                 data_dir / "quadruped-traces.npz", sensors=sensors, joints=self.layout.joints,
                 contacts=np.array([[item.contacts[name] for name in sensors] for item in records], dtype=np.int8),
                 targets=targets, angles=angles, positions=positions,
+                torso_input=np.array([item.torso_input for item in records]), cpg_cycles=self.cpg_cycles,
             )
         else:
             contacts = np.array([[item.contacts[name] for name in TOUCH_FILES] for item in records], dtype=np.int8)

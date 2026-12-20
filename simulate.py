@@ -21,6 +21,8 @@ def main():
     parser.add_argument("--probe", action="store_true", help="command every joint to π/4 rad for the wiring check")
     parser.add_argument("--max-torque", type=float, default=TORQUE_LIMIT, help="motor torque limit in N·m")
     parser.add_argument("--motor-range", type=float, help="neural target range in radians, overriding the body's default")
+    parser.add_argument("--cpg-cycles", type=float, default=0.0,
+                        help="rhythm cycles per 1000 physics steps, or 0 for torso touch feedback")
     parser.add_argument("--seed", type=int, default=0, help="random motion seed")
     args = parser.parse_args()
 
@@ -30,6 +32,8 @@ def main():
         parser.error("--max-torque must be positive and finite.")
     if args.motor_range is not None and (not isfinite(args.motor_range) or args.motor_range <= 0):
         parser.error("--motor-range must be positive and finite.")
+    if not isfinite(args.cpg_cycles) or args.cpg_cycles < 0:
+        parser.error("--cpg-cycles must be finite and nonnegative.")
     if args.seed < 0:
         parser.error("--seed must be nonnegative.")
     if args.body == "quadruped" and args.motion != "neural":
@@ -41,6 +45,8 @@ def main():
         parser.error(f"Controller file {brain} is missing. Generate a brain or provide a saved controller.")
     if args.probe and not neural_robot:
         parser.error("--probe requires the robot in neural mode.")
+    if args.cpg_cycles and (not neural_robot or args.probe):
+        parser.error("The rhythm input requires unforced neural control.")
 
     targets = None if args.motion == "neural" else target_angles(args.motion, STEPS, args.seed)
     forces = (args.max_torque,) * len(layout.joints) if layout else ()
@@ -52,7 +58,7 @@ def main():
     try:
         simulation = Simulation(
             client, args.body, brain_file=brain, probe_angle=pi / 4 if args.probe else None,
-            motor_range=args.motor_range,
+            motor_range=args.motor_range, cpg_cycles=args.cpg_cycles,
         )
         simulation.run(targets, forces, args.data_dir, args.headless)
     finally:

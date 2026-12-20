@@ -4,6 +4,7 @@ from pathlib import Path
 import matplotlib
 import numpy as np
 
+from generate import FEET
 from motors import ANGLE_FILE, TARGET_FILES
 from sensors import DATA_DIRECTORY, TORSO_TOUCH_FILE, load_touch
 
@@ -32,8 +33,28 @@ def plot_motors(ax, targets, angles):
     ax.legend(loc="upper right", ncol=2)
 
 
+def plot_quadruped(figure, recording):
+    input_ax, feet_ax, travel_ax = figure.subplots(3, 1, sharex=True)
+    with np.load(recording, allow_pickle=False) as trace:
+        links = list(trace["sensors"])
+        contacts = trace["contacts"]
+        torso = trace["torso_input"] if "torso_input" in trace else contacts[:, links.index("Torso")]
+        feet = contacts[:, [links.index(name) for name in FEET]].T
+        x = trace["positions"][:, 0]
+    steps = np.arange(1, len(torso) + 1)
+    input_ax.plot(steps, torso, color="#165680")
+    input_ax.set_ylabel("Torso input")
+    feet_ax.imshow(feet, aspect="auto", interpolation="nearest", cmap="Blues", vmin=-1, vmax=1,
+                   extent=(0.5, len(torso) + 0.5, 3.5, -0.5))
+    feet_ax.set_yticks(range(len(FEET)), [name.removesuffix("Foot") for name in FEET])
+    feet_ax.set_ylabel("Foot contact")
+    travel_ax.plot(np.arange(len(x)), x - x[0], color="#ad4b27")
+    travel_ax.set(ylabel="Signed x (m)", xlabel="Physics step")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Plot leg contact and recorded motor angles.")
+    parser.add_argument("--body", choices=("robot", "quadruped"), default="robot")
     parser.add_argument("--data-dir", type=Path, default=DATA_DIRECTORY)
     parser.add_argument("--output", type=Path, help="save the plot to a file instead of opening a window")
     args = parser.parse_args()
@@ -42,23 +63,38 @@ def main():
         matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
+    if args.body == "quadruped":
+        recording = args.data_dir / "quadruped-traces.npz"
+        if not recording.is_file():
+            parser.error(f"No quadruped recording in {args.data_dir}. Run simulate.py --body quadruped first.")
+        figure = plt.figure(figsize=(8.5, 5), layout="constrained")
+        plot_quadruped(figure, recording)
+    else:
+        figure = plot_two_legged_robot(args.data_dir, plt, parser)
+    if args.output:
+        figure.savefig(args.output, dpi=180)
+    else:
+        plt.show()
+
+
+def plot_two_legged_robot(data_dir, plt, parser):
     try:
-        traces = load_touch(args.data_dir)
+        traces = load_touch(data_dir)
     except FileNotFoundError:
-        parser.error(f"No sensor recordings in {args.data_dir}. Run simulate.py first.")
+        parser.error(f"No sensor recordings in {data_dir}. Run simulate.py first.")
     if traces[0].shape != traces[1].shape or len(traces[0]) == 0:
         parser.error("Expected two nonempty sensor traces from the same run.")
 
-    torso_path = args.data_dir / TORSO_TOUCH_FILE
+    torso_path = data_dir / TORSO_TOUCH_FILE
     torso = np.load(torso_path, allow_pickle=False) if torso_path.is_file() else None
     if torso is not None and torso.shape != traces[0].shape:
         parser.error("Torso and leg readings must come from the same run.")
 
-    angles_path = args.data_dir / ANGLE_FILE
+    angles_path = data_dir / ANGLE_FILE
     if angles_path.is_file():
         try:
             angles = np.load(angles_path, allow_pickle=False)
-            targets = tuple(np.load(args.data_dir / name, allow_pickle=False) for name in TARGET_FILES)
+            targets = tuple(np.load(data_dir / name, allow_pickle=False) for name in TARGET_FILES)
         except FileNotFoundError:
             parser.error(f"Incomplete motor recordings in {args.data_dir}. Run simulate.py again.")
         if angles.shape != (len(traces[0]), 2) or any(target.shape != traces[0].shape for target in targets):
@@ -73,10 +109,7 @@ def main():
     else:
         figure, ax = plt.subplots(figsize=(8, 2.9), layout="constrained")
         plot_touch(ax, traces, torso)
-    if args.output:
-        figure.savefig(args.output, dpi=180)
-    else:
-        plt.show()
+    return figure
 
 
 if __name__ == "__main__":
