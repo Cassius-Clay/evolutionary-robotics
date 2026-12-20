@@ -4,55 +4,64 @@ from pathlib import Path
 import pyrosim.pyrosim as pyrosim
 
 
-SCENE_FILES = {
-    "embedded-block": "embedded-block.sdf",
-    "block": "block.sdf",
-    "pair": "pair.sdf",
-    "tower": "tower.sdf",
-    "grid": "boxes.sdf",
-}
-TOWER_LEVELS = 10
-SIZE_RATIO = 0.9
-TOWER_SPACING = 2.0
+WORLD_FILE = Path(__file__).with_name("world.sdf")
+BODY_FILES = {"robot": "body.urdf", "hook": "hook.urdf"}
+CUBE_SIZE = (1, 1, 1)
 
 
-def scene_path(scene):
-    return Path(__file__).with_name(SCENE_FILES[scene])
+def body_path(body):
+    return Path(__file__).with_name(BODY_FILES[body])
 
 
-def add_towers(rows, columns):
-    for row in range(rows):
-        y = (row - (rows - 1) / 2) * TOWER_SPACING
-        for column in range(columns):
-            x = (column - (columns - 1) / 2) * TOWER_SPACING
-            bottom_z = 0.0
-            for level in range(TOWER_LEVELS):
-                side = SIZE_RATIO ** level
-                pyrosim.Send_Cube(
-                    name=f"Tower_{row}_{column}_{level}",
-                    pos=[x, y, bottom_z + side / 2],
-                    size=[side, side, side],
-                )
-                bottom_z += side
+def Create_World():
+    pyrosim.Start_SDF(str(WORLD_FILE))
+    pyrosim.Send_Cube(name="Box", pos=[0, 4, 0.5], size=CUBE_SIZE)
+    pyrosim.End()
 
 
-def create_world(scene):
-    pyrosim.Start_SDF(str(scene_path(scene)))
-    if scene in ("embedded-block", "block"):
-        length, width, height = 1, 2, 3
-        z = 0.5 if scene == "embedded-block" else height / 2
-        pyrosim.Send_Cube(name="Block", pos=[0, 0, z], size=[length, width, height])
-    elif scene == "pair":
-        pyrosim.Send_Cube(name="Box1", pos=[0, 0, 0.5], size=[1, 1, 1])
-        pyrosim.Send_Cube(name="Box2", pos=[0.7, 0, 1.75], size=[1, 1, 1])
-    elif scene == "tower":
-        add_towers(rows=1, columns=1)
-    else:
-        add_towers(rows=5, columns=5)
+def Create_Robot():
+    pyrosim.Start_URDF(str(body_path("robot")))
+    pyrosim.Send_Cube(name="Torso", pos=[0, 0, 1.5], size=CUBE_SIZE)
+    for side, leg in ((-1, "BackLeg"), (1, "FrontLeg")):
+        # These hinges sit at the side faces of the torso, in the root frame.
+        pyrosim.Send_Joint(
+            name=f"Torso_{leg}", parent="Torso", child=leg,
+            type="revolute", position=[side * 0.5, 0, 1.5],
+        )
+        pyrosim.Send_Cube(name=leg, pos=[side * 0.5, 0, 0], size=CUBE_SIZE)
+    pyrosim.End()
+
+
+def Create_Hook():
+    # Each pair gives a hinge offset in the parent frame and a cube centre in
+    # the new hinge frame. The root frame starts at the world origin.
+    segments = (
+        ((0, 0, 1), (0, 0, 0.5)),
+        ((0, 0, 1), (0, 0, 0.5)),
+        ((0, 0.5, 0.5), (0, 0.5, 0)),
+        ((0, 1, 0), (0, 0.5, 0)),
+        ((0, 0.5, -0.5), (0, 0, -0.5)),
+        ((0, 0, -1), (0, 0, -0.5)),
+    )
+    pyrosim.Start_URDF(str(body_path("hook")))
+    pyrosim.Send_Cube(name="Link0", pos=[0, 0, 0.5], size=CUBE_SIZE)
+    for index, (hinge_offset, cube_offset) in enumerate(segments, start=1):
+        parent = f"Link{index - 1}"
+        child = f"Link{index}"
+        pyrosim.Send_Joint(
+            name=f"{parent}_{child}", parent=parent, child=child,
+            type="revolute", position=hinge_offset,
+        )
+        pyrosim.Send_Cube(name=child, pos=cube_offset, size=CUBE_SIZE)
     pyrosim.End()
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Generate a Ludobots SDF scene.")
-    parser.add_argument("--scene", choices=SCENE_FILES, default="grid")
-    create_world(parser.parse_args().scene)
+    parser = argparse.ArgumentParser(description="Generate a world and a jointed body.")
+    parser.add_argument("--body", choices=BODY_FILES, default="robot")
+    args = parser.parse_args()
+    Create_World()
+    if args.body == "robot":
+        Create_Robot()
+    else:
+        Create_Hook()
