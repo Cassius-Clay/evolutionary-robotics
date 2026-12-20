@@ -28,6 +28,22 @@ class NEURAL_NETWORK:
 
         print("")
 
+    def Update(self, sensor_values, probe_angle=None):
+        for neuron in self.neurons.values():
+            if neuron.Is_Sensor_Neuron():
+                neuron.Set_Value(sensor_values[neuron.Get_Link_Name()])
+            elif neuron.Is_Motor_Neuron() and probe_angle is not None:
+                neuron.Set_Value(probe_angle)
+            else:
+                neuron.Set_Value(0.0)
+
+    def Motor_Targets(self):
+        return {
+            neuron.Get_Joint_Name(): neuron.Get_Value()
+            for neuron in self.neurons.values()
+            if neuron.Is_Motor_Neuron()
+        }
+
 # ---------------- Private methods --------------------------------------
 
     def Add_Neuron_According_To(self,line):

@@ -1,6 +1,6 @@
-# Ludobots Project 5 — Motors and Open-Loop Control
+# Ludobots Project 6 — Neurons
 
-Run these commands from this checkout with Python 3, `pybullet`, `numpy`, and `matplotlib` installed.
+Run with Python 3, PyBullet, NumPy, and Matplotlib installed.
 
 ```sh
 python3 generate.py
@@ -8,25 +8,10 @@ python3 simulate.py
 python3 analyze.py
 ```
 
-The default run drives both revolute joints through five cycles at an amplitude of π/4 radians. The front leg leads by π/4 radians. PyBullet limits each motor to 12 N·m by default. Contact readings are recorded alongside the target and measured joint angles. The commands depend on elapsed steps, so this is open-loop control.
+The generator writes the body to `body.urdf` and the brain to `brain.nndf`. The torso, back leg, and front leg feed touch values of −1 or +1 into sensor neurons 0, 1, and 2. Motor neurons 3 and 4 command the corresponding leg hinges. The five neurons have no synapses in this project, so both motor targets are normally zero.
 
-Add `--headless` to run without a simulation window. Save plots with `python3 analyze.py --output motor-traces.png`. Both scripts accept `--data-dir` so that different runs can be compared.
+Run `python3 simulate.py --probe` to send π/4 radians from both motor neurons and check how each hinge responds. The console shows the three sensor readings beside both targets. Use `--headless` for a batch run and `--data-dir data/probe` to keep its recordings separate. Plot that run with `python3 analyze.py --data-dir data/probe`.
 
-Use `--motion` to select an exercise. `--max-torque` sets the limit in N·m, and `--seed` controls the random targets.
+The [refactoring checkpoint](https://github.com/Cassius-Clay/evolutionary-robotics/tree/refactoring) retains the tested open-loop gait from Project 5. The same motion is available here with `--motion gait`. The bundled Pyrosim source is adapted from [Josh Bongard's course repository at commit 7594e89](https://github.com/jbongard/pyrosim/tree/7594e8978d14672b0d09b3905a42eaa88b877ec5).
 
-| Mode | Command |
-| --- | --- |
-| `hold` | Hold the back joint at zero and leave the front joint passive. |
-| `tiptoe` | Set the two joints to opposite 45° angles. |
-| `random` | Draw seeded targets between −π/2 and π/2 for both joints. |
-| `sway` | Send a single sine cycle in sync. |
-| `opposed` | Send a single cycle with a 180° phase difference. |
-| `in-phase` | Send five cycles in sync. |
-| `gait` | Send five cycles with a 45° front-leg phase lead. |
-| `mixed-frequency` | Send one back-leg cycle and two front-leg cycles. |
-
-The refactoring checkpoint moves scene creation into `World`, body and link access into `Robot`, and the step loop and recording into `Simulation`. The default gait produced identical contact, target, angle, and position arrays before and after the refactor.
-
-The bundled `pyrosim/` source is from [Josh Bongard's course repository at commit `7594e89`](https://github.com/jbongard/pyrosim/tree/7594e8978d14672b0d09b3905a42eaa88b877ec5). Its SDF writer adds the world element expected by the installed version of PyBullet.
-
-[Ludobots H. Refactoring](https://www.reddit.com/r/ludobots/wiki/refactoring/)
+[Ludobots H. Refactoring](https://www.reddit.com/r/ludobots/wiki/refactoring/) and [Ludobots I. Neurons](https://www.reddit.com/r/ludobots/wiki/neurons/)

@@ -5,6 +5,7 @@ import pybullet as p
 
 
 DATA_DIRECTORY = Path(__file__).with_name("data")
+TORSO_TOUCH_FILE = "torsoSensorValues.npy"
 TOUCH_FILES = {
     "BackLeg": "backLegSensorValues.npy",
     "FrontLeg": "frontLegSensorValues.npy",

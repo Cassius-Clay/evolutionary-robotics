@@ -2,11 +2,12 @@ import pybullet as p
 
 from generate import body_path
 from motors import JOINT_NAMES, JointMotor, command_motors
+from pyrosim.neuralNetwork import NEURAL_NETWORK
 from sensors import TouchSensor
 
 
 class Robot:
-    def __init__(self, client, body):
+    def __init__(self, client, body, brain_file=None):
         self.client = client
         self.body_id = p.loadURDF(str(body_path(body)), physicsClientId=client)
         count = p.getNumJoints(self.body_id, physicsClientId=client)
@@ -22,9 +23,15 @@ class Robot:
             joint = p.getJointInfo(self.body_id, index, physicsClientId=client)
             self.sensors[joint[12].decode()] = TouchSensor(client, self.body_id, index)
             self.motors[joint[1].decode()] = JointMotor(client, self.body_id, index)
+        self.brain = NEURAL_NETWORK(brain_file) if brain_file is not None else None
 
     def sense(self):
         return {name: sensor.read() for name, sensor in self.sensors.items()}
+
+    def think(self, contacts, probe_angle):
+        self.brain.Update(contacts, probe_angle)
+        targets = self.brain.Motor_Targets()
+        return tuple(targets[name] for name in JOINT_NAMES)
 
     def act(self, targets, forces):
         joints = tuple(self.motors[name].index for name in JOINT_NAMES)

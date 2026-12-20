@@ -7,7 +7,7 @@ import pybullet as p
 from constants import DISPLAY_DELAY, STEPS
 from motors import save_motor_data
 from robot import Robot
-from sensors import TOUCH_FILES, save_touch
+from sensors import TORSO_TOUCH_FILE, TOUCH_FILES, save_touch
 from world import World
 
 
@@ -19,19 +19,25 @@ class Observation(NamedTuple):
 
 
 class Simulation:
-    def __init__(self, client, body):
+    def __init__(self, client, body, brain_file=None, probe_angle=None):
         self.client = client
         self.world = World(client)
-        self.robot = Robot(client, body)
+        self.robot = Robot(client, body, brain_file)
         self.instrumented = body == "robot"
+        self.probe_angle = probe_angle
 
     def step(self, targets, forces):
-        if self.instrumented:
+        if self.instrumented and targets is not None:
             self.robot.act(targets, forces)
         p.stepSimulation(physicsClientId=self.client)
-        if self.instrumented:
-            return Observation(self.robot.sense(), tuple(targets), self.robot.angles(), self.robot.position())
-        return None
+        if not self.instrumented:
+            return None
+
+        contacts = self.robot.sense()
+        if targets is None:
+            targets = self.robot.think(contacts, self.probe_angle)
+            self.robot.act(targets, forces)
+        return Observation(contacts, tuple(targets), self.robot.angles(), self.robot.position())
 
     def run(self, targets, forces, data_dir, headless):
         if not headless:
@@ -44,14 +50,20 @@ class Simulation:
             for index in range(STEPS):
                 if not p.isConnected(self.client):
                     break
-                observation = self.step(targets[index], forces)
+                observation = self.step(None if targets is None else targets[index], forces)
                 if observation is None:
                     print(index + 1, flush=True)
                 else:
                     records.append(observation)
+                    torso = observation.contacts["Torso"]
                     back = observation.contacts["BackLeg"]
                     front = observation.contacts["FrontLeg"]
-                    print(f"{index + 1:4d}  BackLeg {back:+d}  FrontLeg {front:+d}", flush=True)
+                    back_target, front_target = observation.targets
+                    print(
+                        f"{index + 1:4d}  Torso {torso:+d}  BackLeg {back:+d}  FrontLeg {front:+d}"
+                        f"  Targets {back_target:+.3f}, {front_target:+.3f} rad",
+                        flush=True,
+                    )
                 if not headless:
                     time.sleep(DISPLAY_DELAY)
         except KeyboardInterrupt:
@@ -61,6 +73,8 @@ class Simulation:
             contacts = np.array([[item.contacts[name] for name in TOUCH_FILES] for item in records], dtype=np.int8)
             positions = np.array([initial_position, *(item.position for item in records)])
             save_touch(data_dir, contacts)
+            torso = np.array([item.contacts["Torso"] for item in records], dtype=np.int8)
+            np.save(data_dir / TORSO_TOUCH_FILE, torso, allow_pickle=False)
             save_motor_data(
                 data_dir, np.array([item.targets for item in records]),
                 np.array([item.angles for item in records]), positions,

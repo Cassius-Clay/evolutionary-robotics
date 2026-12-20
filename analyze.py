@@ -5,13 +5,15 @@ import matplotlib
 import numpy as np
 
 from motors import ANGLE_FILE, TARGET_FILES
-from sensors import DATA_DIRECTORY, load_touch
+from sensors import DATA_DIRECTORY, TORSO_TOUCH_FILE, load_touch
 
 
-def plot_touch(ax, traces):
+def plot_touch(ax, traces, torso=None):
     steps = np.arange(1, len(traces[0]) + 1)
     ax.step(steps, traces[0], where="post", label="Back leg", linewidth=2.8, color="#21618c")
     ax.step(steps, traces[1], where="post", label="Front leg", linewidth=1.25, color="#c45121")
+    if torso is not None:
+        ax.step(steps, torso, where="post", label="Torso", linewidth=1.0, linestyle="--", color="#40566e")
     ax.set_yticks([-1, 1], ["−1  No contact", "+1  Contact"])
     ax.set_ylim(-1.25, 1.25)
     ax.set_xlabel("Physics step")
@@ -47,6 +49,11 @@ def main():
     if traces[0].shape != traces[1].shape or len(traces[0]) == 0:
         parser.error("Expected two nonempty sensor traces from the same run.")
 
+    torso_path = args.data_dir / TORSO_TOUCH_FILE
+    torso = np.load(torso_path, allow_pickle=False) if torso_path.is_file() else None
+    if torso is not None and torso.shape != traces[0].shape:
+        parser.error("Torso and leg readings must come from the same run.")
+
     angles_path = args.data_dir / ANGLE_FILE
     if angles_path.is_file():
         try:
@@ -60,12 +67,12 @@ def main():
             2, 1, sharex=True, figsize=(8.5, 5), layout="constrained",
             gridspec_kw={"height_ratios": [1, 2]},
         )
-        plot_touch(contact_ax, traces)
+        plot_touch(contact_ax, traces, torso)
         contact_ax.set_xlabel("")
         plot_motors(motor_ax, targets, angles)
     else:
         figure, ax = plt.subplots(figsize=(8, 2.9), layout="constrained")
-        plot_touch(ax, traces)
+        plot_touch(ax, traces, torso)
     if args.output:
         figure.savefig(args.output, dpi=180)
     else:

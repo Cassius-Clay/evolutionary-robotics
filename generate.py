@@ -3,10 +3,14 @@ from pathlib import Path
 
 import pyrosim.pyrosim as pyrosim
 
+from motors import JOINT_NAMES
+
 
 WORLD_FILE = Path(__file__).with_name("world.sdf")
+BRAIN_FILE = Path(__file__).with_name("brain.nndf")
 BODY_FILES = {"robot": "body.urdf", "hook": "hook.urdf"}
 CUBE_SIZE = (1, 1, 1)
+SENSOR_LINKS = ("Torso", "BackLeg", "FrontLeg")
 
 
 def body_path(body):
@@ -19,7 +23,7 @@ def Create_World():
     pyrosim.End()
 
 
-def Create_Robot():
+def Generate_Body():
     pyrosim.Start_URDF(str(body_path("robot")))
     pyrosim.Send_Cube(name="Torso", pos=[0, 0, 1.5], size=CUBE_SIZE)
     for side, leg in ((-1, "BackLeg"), (1, "FrontLeg")):
@@ -29,6 +33,15 @@ def Create_Robot():
             type="revolute", position=[side * 0.5, 0, 1.5],
         )
         pyrosim.Send_Cube(name=leg, pos=[side * 0.5, 0, 0], size=CUBE_SIZE)
+    pyrosim.End()
+
+
+def Generate_Brain():
+    pyrosim.Start_NeuralNetwork(str(BRAIN_FILE))
+    for name, link in enumerate(SENSOR_LINKS):
+        pyrosim.Send_Sensor_Neuron(name=name, linkName=link)
+    for name, joint in enumerate(JOINT_NAMES, start=len(SENSOR_LINKS)):
+        pyrosim.Send_Motor_Neuron(name=name, jointName=joint)
     pyrosim.End()
 
 
@@ -57,11 +70,12 @@ def Create_Hook():
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Generate a world and a jointed body.")
+    parser = argparse.ArgumentParser(description="Generate a world, a jointed body, and its neural network.")
     parser.add_argument("--body", choices=BODY_FILES, default="robot")
     args = parser.parse_args()
     Create_World()
     if args.body == "robot":
-        Create_Robot()
+        Generate_Body()
+        Generate_Brain()
     else:
         Create_Hook()
