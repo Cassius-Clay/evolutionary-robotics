@@ -11,6 +11,12 @@ BRAIN_FILE = Path(__file__).with_name("brain.nndf")
 BODY_FILES = {"robot": "body.urdf", "hook": "hook.urdf"}
 CUBE_SIZE = (1, 1, 1)
 SENSOR_LINKS = ("Torso", "BackLeg", "FrontLeg")
+WIRINGS = {
+    "one": ((1, 3, 1.0),),
+    "two": ((1, 3, 1.0), (2, 3, 1.0)),
+    "left": ((1, 3, -0.5), (1, 4, -0.5), (2, 4, -1.0)),
+    "right": ((1, 3, 1.0), (2, 3, 0.5), (2, 4, 0.5)),
+}
 
 
 def body_path(body):
@@ -36,12 +42,14 @@ def Generate_Body():
     pyrosim.End()
 
 
-def Generate_Brain():
+def Generate_Brain(wiring):
     pyrosim.Start_NeuralNetwork(str(BRAIN_FILE))
     for name, link in enumerate(SENSOR_LINKS):
         pyrosim.Send_Sensor_Neuron(name=name, linkName=link)
     for name, joint in enumerate(JOINT_NAMES, start=len(SENSOR_LINKS)):
         pyrosim.Send_Motor_Neuron(name=name, jointName=joint)
+    for source, target, weight in WIRINGS[wiring]:
+        pyrosim.Send_Synapse(sourceNeuronName=source, targetNeuronName=target, weight=weight)
     pyrosim.End()
 
 
@@ -72,10 +80,11 @@ def Create_Hook():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Generate a world, a jointed body, and its neural network.")
     parser.add_argument("--body", choices=BODY_FILES, default="robot")
+    parser.add_argument("--wiring", choices=WIRINGS, default="left", help="synaptic weights for the robot")
     args = parser.parse_args()
     Create_World()
     if args.body == "robot":
         Generate_Body()
-        Generate_Brain()
+        Generate_Brain(args.wiring)
     else:
         Create_Hook()

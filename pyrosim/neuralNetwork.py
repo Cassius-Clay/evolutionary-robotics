@@ -18,6 +18,14 @@ class NEURAL_NETWORK:
 
         f.close()
 
+        self.incoming = {name: [] for name in self.neurons}
+        for (source, target), synapse in self.synapses.items():
+            if source not in self.neurons or target not in self.neurons:
+                raise ValueError(f"Unknown neuron in synapse {source} → {target}")
+            if self.neurons[target].Is_Sensor_Neuron():
+                raise ValueError(f"Sensor neuron {target} receives its value from a link")
+            self.incoming[target].append((source, synapse.Get_Weight()))
+
     def Print(self):
 
         self.Print_Sensor_Neuron_Values()
@@ -32,10 +40,17 @@ class NEURAL_NETWORK:
         for neuron in self.neurons.values():
             if neuron.Is_Sensor_Neuron():
                 neuron.Set_Value(sensor_values[neuron.Get_Link_Name()])
-            elif neuron.Is_Motor_Neuron() and probe_angle is not None:
+
+        # All destinations read the same snapshot of senses and prior outputs.
+        values = {name: neuron.Get_Value() for name, neuron in self.neurons.items()}
+        for name, neuron in self.neurons.items():
+            if neuron.Is_Sensor_Neuron():
+                continue
+            if neuron.Is_Motor_Neuron() and probe_angle is not None:
                 neuron.Set_Value(probe_angle)
             else:
-                neuron.Set_Value(0.0)
+                neuron.Set_Value(sum(values[source] * weight for source, weight in self.incoming[name]))
+                neuron.Threshold()
 
     def Motor_Targets(self):
         return {
