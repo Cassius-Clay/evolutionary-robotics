@@ -16,8 +16,19 @@ WAVES = {
     "opposed": ((pi / 4, 1, 0), (pi / 4, 1, pi)),
     "in-phase": ((pi / 4, 5, 0), (pi / 4, 5, 0)),
     "gait": ((pi / 4, 5, 0), (pi / 4, 5, pi / 4)),
+    "mixed-frequency": ((pi / 4, 1, 0), (pi / 4, 2, 0)),
 }
 MOTIONS = ("hold", "tiptoe", "random", *WAVES)
+
+
+class JointMotor:
+    def __init__(self, client, robot, index):
+        self.client = client
+        self.robot = robot
+        self.index = index
+
+    def angle(self):
+        return p.getJointState(self.robot, self.index, physicsClientId=self.client)[0]
 
 
 def motor_joint_indices(client, robot):
@@ -45,7 +56,7 @@ def target_angles(motion, steps, seed=0):
 
 def command_motors(client, robot, joints, targets, forces):
     p.setJointMotorControlArray(
-        robot, joints, p.POSITION_CONTROL, targetPositions=targets.tolist(),
+        robot, joints, p.POSITION_CONTROL, targetPositions=list(targets),
         forces=forces, physicsClientId=client,
     )
 

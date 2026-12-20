@@ -11,6 +11,16 @@ TOUCH_FILES = {
 }
 
 
+class TouchSensor:
+    def __init__(self, client, robot, index):
+        self.client = client
+        self.robot = robot
+        self.index = index
+
+    def read(self):
+        return read_touch(self.client, self.robot, self.index)
+
+
 def touch_sensor_indices(client, robot):
     link_indices = {}
     for index in range(p.getNumJoints(robot, physicsClientId=client)):

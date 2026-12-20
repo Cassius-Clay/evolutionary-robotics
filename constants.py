@@ -1,0 +1,3 @@
+STEPS = 1000
+DISPLAY_DELAY = 1 / 60
+GRAVITY = (0, 0, -9.8)

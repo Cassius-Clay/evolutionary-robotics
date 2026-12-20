@@ -23,7 +23,10 @@ Use `--motion` to select an exercise. `--max-torque` sets the limit in N·m, and
 | `opposed` | Send a single cycle with a 180° phase difference. |
 | `in-phase` | Send five cycles in sync. |
 | `gait` | Send five cycles with a 45° front-leg phase lead. |
+| `mixed-frequency` | Send one back-leg cycle and two front-leg cycles. |
+
+The refactoring checkpoint moves scene creation into `World`, body and link access into `Robot`, and the step loop and recording into `Simulation`. The default gait produced identical contact, target, angle, and position arrays before and after the refactor.
 
 The bundled `pyrosim/` source is from [Josh Bongard's course repository at commit `7594e89`](https://github.com/jbongard/pyrosim/tree/7594e8978d14672b0d09b3905a42eaa88b877ec5). Its SDF writer adds the world element expected by the installed version of PyBullet.
 
-[Ludobots G. Motors](https://www.reddit.com/r/ludobots/wiki/motors/)
+[Ludobots H. Refactoring](https://www.reddit.com/r/ludobots/wiki/refactoring/)
