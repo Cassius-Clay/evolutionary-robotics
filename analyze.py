@@ -4,6 +4,7 @@ from pathlib import Path
 import matplotlib
 import numpy as np
 
+from motors import ANGLE_FILE, TARGET_FILES
 from sensors import DATA_DIRECTORY, load_touch
 
 
@@ -18,8 +19,19 @@ def plot_touch(ax, traces):
     ax.legend(loc="upper right")
 
 
+def plot_motors(ax, targets, angles):
+    steps = np.arange(1, len(angles) + 1)
+    for column, (leg, color) in enumerate((("Back", "#21618c"), ("Front", "#c45121"))):
+        ax.plot(steps, angles[:, column], label=f"{leg} actual", color=color, linewidth=1.75)
+        ax.plot(steps, targets[column], label=f"{leg} target", color=color, linestyle="--", alpha=0.65)
+    ax.set_ylabel("Joint angle (rad)")
+    ax.set_xlabel("Physics step")
+    ax.grid(alpha=0.25)
+    ax.legend(loc="upper right", ncol=2)
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Plot the two leg touch sensors.")
+    parser = argparse.ArgumentParser(description="Plot leg contact and recorded motor angles.")
     parser.add_argument("--data-dir", type=Path, default=DATA_DIRECTORY)
     parser.add_argument("--output", type=Path, help="save the plot to a file instead of opening a window")
     args = parser.parse_args()
@@ -35,8 +47,25 @@ def main():
     if traces[0].shape != traces[1].shape or len(traces[0]) == 0:
         parser.error("Expected two nonempty sensor traces from the same run.")
 
-    figure, ax = plt.subplots(figsize=(8, 2.9), layout="constrained")
-    plot_touch(ax, traces)
+    angles_path = args.data_dir / ANGLE_FILE
+    if angles_path.is_file():
+        try:
+            angles = np.load(angles_path, allow_pickle=False)
+            targets = tuple(np.load(args.data_dir / name, allow_pickle=False) for name in TARGET_FILES)
+        except FileNotFoundError:
+            parser.error(f"Incomplete motor recordings in {args.data_dir}. Run simulate.py again.")
+        if angles.shape != (len(traces[0]), 2) or any(target.shape != traces[0].shape for target in targets):
+            parser.error("Motor angles and touch readings must come from the same run.")
+        figure, (contact_ax, motor_ax) = plt.subplots(
+            2, 1, sharex=True, figsize=(8.5, 5), layout="constrained",
+            gridspec_kw={"height_ratios": [1, 2]},
+        )
+        plot_touch(contact_ax, traces)
+        contact_ax.set_xlabel("")
+        plot_motors(motor_ax, targets, angles)
+    else:
+        figure, ax = plt.subplots(figsize=(8, 2.9), layout="constrained")
+        plot_touch(ax, traces)
     if args.output:
         figure.savefig(args.output, dpi=180)
     else:
