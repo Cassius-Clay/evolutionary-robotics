@@ -5,6 +5,7 @@ import numpy as np
 import pybullet as p
 
 from constants import DISPLAY_DELAY, STEPS
+from generate import WORLD_FILE
 from motors import save_motor_data
 from robot import Robot
 from sensors import TORSO_TOUCH_FILE, TOUCH_FILES, save_touch
@@ -19,10 +20,10 @@ class Observation(NamedTuple):
 
 
 class Simulation:
-    def __init__(self, client, body, brain_file=None, probe_angle=None):
+    def __init__(self, client, body, brain_file=None, probe_angle=None, *, world_file=WORLD_FILE, robot_file=None):
         self.client = client
-        self.world = World(client)
-        self.robot = Robot(client, body, brain_file)
+        self.world = World(client, world_file)
+        self.robot = Robot(client, body, brain_file, robot_file)
         self.instrumented = body == "robot"
         self.probe_angle = probe_angle
 

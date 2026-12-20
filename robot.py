@@ -7,9 +7,10 @@ from sensors import TouchSensor
 
 
 class Robot:
-    def __init__(self, client, body, brain_file=None):
+    def __init__(self, client, body, brain_file=None, filename=None):
         self.client = client
-        self.body_id = p.loadURDF(str(body_path(body)), physicsClientId=client)
+        model = body_path(body) if filename is None else filename
+        self.body_id = p.loadURDF(str(model), physicsClientId=client)
         count = p.getNumJoints(self.body_id, physicsClientId=client)
         p.setJointMotorControlArray(
             self.body_id, list(range(count)), p.VELOCITY_CONTROL,

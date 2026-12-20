@@ -17,6 +17,7 @@ def main():
     parser.add_argument("--headless", action="store_true", help="run without a window")
     parser.add_argument("--data-dir", type=Path, default=DATA_DIRECTORY)
     parser.add_argument("--motion", choices=("neural", *MOTIONS), default="neural")
+    parser.add_argument("--brain", type=Path, default=BRAIN_FILE, help="NNDF controller to replay")
     parser.add_argument("--probe", action="store_true", help="set both motor neurons to π/4 rad for the wiring check")
     parser.add_argument("--max-torque", type=float, default=TORQUE_LIMIT, help="motor torque limit in N·m")
     parser.add_argument("--seed", type=int, default=0, help="random motion seed")
@@ -29,8 +30,8 @@ def main():
     if args.seed < 0:
         parser.error("--seed must be nonnegative.")
     neural_robot = args.body == "robot" and args.motion == "neural"
-    if neural_robot and not BRAIN_FILE.is_file():
-        parser.error("Run python3 generate.py first to create brain.nndf.")
+    if neural_robot and not args.brain.is_file():
+        parser.error(f"Controller file {args.brain} is missing. Generate a brain or provide a saved controller.")
     if args.probe and not neural_robot:
         parser.error("--probe requires the robot in neural mode.")
 
@@ -41,7 +42,7 @@ def main():
         parser.exit(1, "Could not connect to PyBullet.\n")
     try:
         simulation = Simulation(
-            client, args.body, brain_file=BRAIN_FILE if neural_robot else None,
+            client, args.body, brain_file=args.brain if neural_robot else None,
             probe_angle=pi / 4 if args.probe else None,
         )
         simulation.run(targets, forces, args.data_dir, args.headless)
