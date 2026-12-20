@@ -32,6 +32,7 @@ Run these commands from the repository root. The notebook-free experiments use P
 | 26. New-seed optimizer replication | Does the genetic algorithm retain its advantage over parallel hill climbing on ten fresh seeds? Keep the original budget and task. | `python -m research.bullet_studies genetic --seeds 131 132 133 134 135 136 137 138 139 140 --output data/research/genetic_replication.json` |
 | 27. Optimizer performance across bodies | Does the genetic algorithm beat parallel hill climbing after changing the reach of the upper legs? Include pure random search at the same budget. | `python -m research.body_transfer` |
 | 28. Frozen controller transfer | Do controllers retain travel across body geometries and held-out floors, and does retraining on the target geometry help? | `python -m research.body_transfer` |
+| 29. Optimizer transfer on held-out floors | Do the Project 26 winners keep their advantage outside the training floor and orientation? | `python -m research.optimizer_transfer` |
 
 The quadruped retains the eight-cycle controller input and 0.2-radian joint target range from Project 11. Projects 12 and 19 use 104 controller evaluations per method and seed. Projects 14, 17, and 21 evaluate 88 controllers and three cases per controller, giving 264 training rollouts per method and seed. The held-out trials happen after selection. Project 21 compares mean signed x over the four held-out delays and logs the zero-delay replay independently. Phototaxis uses an idealized planar differential drive with directional light readings, and each candidate sees five training lights. A trial stops on entering a radius of 0.30 m.
 
@@ -51,7 +52,7 @@ The optimized objective rewards positive x displacement with a small penalty for
 
 ## Evidence and replication
 
-Run `python -m research.replicate` against the published `.json.gz` files in `research/evidence/`. This checks matched physics budgets, nominated quadruped replays, the nine seed-151 cross-body transfer cells, held-out phototaxis and sensor ablations, numerical gradients, and every archived frozen-controller timestep comparison. Seeds are experimental units. Score differences describe these bodies, budgets, and test conditions. The [quadruped reach protocol](body-transfer-protocol.md) records the criteria for Projects 27 and 28.
+Run `python -m research.replicate` against the published `.json.gz` files in `research/evidence/`. This checks matched physics budgets, nominated quadruped replays, the nine seed-151 cross-body transfer cells, all 100 Project 29 rollouts, held-out phototaxis and sensor ablations, numerical gradients, and every archived frozen-controller timestep comparison. Seeds are experimental units. Score differences describe these bodies, budgets, and test conditions. The [quadruped reach protocol](body-transfer-protocol.md) and [optimizer transfer study](optimizer-transfer-protocol.md) record the prespecified criteria.
 
 For the research agent’s onboarding exercise and a first protocol, see [Lumière research handoff](LUMIERE.md).
 

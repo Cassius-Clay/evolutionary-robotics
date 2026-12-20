@@ -14,6 +14,7 @@ from research.diff_projects import check_gradient
 from research.feedback import CASES as FEEDBACK_CASES, replay as feedback_replay
 from research.morphology import TRAIN_STEPS as MORPHOLOGY_STEPS, with_height
 from research.multiresolution import TEST_REFINEMENT, replay
+from research.optimizer_transfer import transfer as optimizer_transfer
 from research.phototaxis import TEST, TRAIN, evaluate as evaluate_light
 from research.springs import make_body, rollout
 from research.timestep_audit import audit, read_results
@@ -93,6 +94,21 @@ def verify_body_transfer(directory):
     print(f"Quadruped reach, seed {seed}: shared starts, matched budgets, and nine transfer cells verified.")
 
 
+def verify_optimizer_transfer(directory):
+    report = read_results(directory / "optimizer_transfer.json.gz")
+    archive = read_results(directory / "genetic_replication.json.gz")
+    assert report["runs"].keys() == archive["runs"].keys()
+    reruns = optimizer_transfer(archive, report["runs"])
+    for seed, pair in reruns.items():
+        for method, actual in pair.items():
+            expected = report["runs"][seed][method]
+            assert actual["training_rollouts"] == expected["training_rollouts"] == 104
+            nominal = archive["runs"][seed][method]["best"]["fitness"]
+            np.testing.assert_allclose(actual["nominal_signed_x_m"], nominal, atol=2e-7, rtol=0)
+            np.testing.assert_allclose(actual["held_out_signed_x_m"], expected["held_out_signed_x_m"], atol=2e-7, rtol=0)
+    print("Optimizer transfer: 20 original-condition and 80 held-out rollouts reproduced.")
+
+
 def verify_phototaxis(directory):
     assert not set(TRAIN).intersection(TEST)
     for name in ("phototaxis", "phototaxis_circle"):
@@ -154,6 +170,7 @@ def main():
     args = parser.parse_args()
     verify_bullet(args.evidence)
     verify_body_transfer(args.evidence)
+    verify_optimizer_transfer(args.evidence)
     verify_phototaxis(args.evidence)
     verify_differentiation(args.evidence)
 
