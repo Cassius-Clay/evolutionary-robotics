@@ -6,7 +6,8 @@ from hillclimber import mutate
 
 
 def evolve(generator: np.random.Generator, population: int, generations: int,
-           evaluate_batch: Callable[[Sequence[np.ndarray]], Sequence[float]], weight_shape: tuple[int, int]):
+           evaluate_batch: Callable[[Sequence[np.ndarray]], Sequence[float]], weight_shape: tuple[int, int],
+           *, crossover=True):
     parents = generator.uniform(-1, 1, (population, *weight_shape))
     fitness = np.asarray(evaluate_batch(parents))
     if not np.isfinite(fitness).all():
@@ -20,7 +21,7 @@ def evolve(generator: np.random.Generator, population: int, generations: int,
         winning_slots = fitness[tournament].argmin(axis=2)[..., None]
         pairs = np.take_along_axis(tournament, winning_slots, axis=2).squeeze(axis=2)
         mask = generator.random((population, *weight_shape)) < 0.5
-        recombined = np.where(mask, parents[pairs[:, 0]], parents[pairs[:, 1]])
+        recombined = np.where(mask, parents[pairs[:, 0]], parents[pairs[:, 1]]) if crossover else parents[pairs[:, 0]]
         children, mutations = zip(*(mutate(child, generator) for child in recombined))
         child_fitness = np.asarray(evaluate_batch(children))
         if not np.isfinite(child_fitness).all():

@@ -18,7 +18,7 @@ def create_assets(directory, body="robot"):
 
 
 def evaluate(weights, *, assets, body="robot", motor_range=None, cpg_cycles=0.0, floor_friction=None,
-             start_yaw=0.0, disabled_leg=None, disable_after=500):
+             start_yaw=0.0, disabled_leg=None, disable_after=500, sensor_delay=0):
     with TemporaryDirectory(prefix="ludobots-brain-") as directory:
         brain = Path(directory) / "brain.nndf"
         write_dense_brain(brain, weights, body=body)
@@ -28,7 +28,7 @@ def evaluate(weights, *, assets, body="robot", motor_range=None, cpg_cycles=0.0,
         try:
             world, model = assets
             simulation = Simulation(client, body, brain_file=brain, world_file=world, robot_file=model,
-                                    motor_range=motor_range, cpg_cycles=cpg_cycles)
+                                    motor_range=motor_range, cpg_cycles=cpg_cycles, sensor_delay=sensor_delay)
             if floor_friction is not None:
                 p.changeDynamics(simulation.world.floor, -1, lateralFriction=floor_friction, physicsClientId=client)
             start_x = simulation.robot.position()[0]

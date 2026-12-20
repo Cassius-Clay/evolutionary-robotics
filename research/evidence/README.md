@@ -11,5 +11,14 @@ These runs used Python 3.12.7, NumPy 1.26.4, Numba 0.60.0, and PyBullet 3.2.7 on
 | Differentiable robots | Mean positive x travel improved from −0.095 m to +2.941 m for the braced box and from +0.060 m to +1.135 m for the worm. The braced box one-step loss went from 0.719 to 0.228. The maximum directional check error was below 0.000002. |
 | Timestep sensitivity | The frozen seed-53 box travelled 3.021 m at 4 ms and 1.212 m at 0.5 ms over the same simulated duration. The seed-54 box retained about 4.0 m. |
 | Leg failure | Held-out mean leftward travel was 0.157 m for both arms at three decimals. Two seed pairs favoured fault training, two favoured healthy training, and two tied. |
+| Mixed timestep training | Median travel at the held-out 0.5 ms step was 1.906 m after alternating training and 0.834 m after fixed-step training. The signed median drop was −0.018 m after alternating and −0.037 m after fixed-step training. The combined criterion was missed. |
+| Crossover ablation | Mutation-only population search averaged 0.719 m left. With crossover the mean was 0.720 m left. Each method led in three of six pairs. |
+| Sensor latency | Mean leftward travel across 12 frozen quadruped controllers was 0.590 m at zero delay and 0.189 m at 125 ms delay. |
+| Delayed-sensor training | Mean held-out leftward travel improved from 0.163 m with live-only training to 0.229 m with varied delays. Delayed training led in five of six pairs. |
+| Timestep-agreement penalty | At equal integration cost, the penalty lowered the median held-out displacement gap from 0.300 m to 0.121 m. Median forward travel at 0.25 ms fell from 0.527 m to 0.156 m. The combined criterion was missed. |
+| Worst-resolution training | At equal cost, emphasizing the worse simulated loss lowered median held-out travel from 0.877 m to 0.421 m and increased the median gap from 0.085 m to 0.308 m. |
+| Feedback versus command replay | Nominal feedback and command tapes replayed identically. On the slippery floor, feedback averaged 0.183 m left, and the tapes averaged 0.305 m. On the grippy floor those means were 0.432 m and 0.531 m. |
+| Spring body ranking | The lowest-loss shape changed after controller learning in five of six paired sets. The taller frame averaged 3.294 m forward at training friction and 2.455 m on two held-out friction settings. |
+| New-seed optimizer replication | The genetic algorithm led in nine of ten new seed pairs. Its mean leftward travel was 0.740 m, compared with 0.338 m for independent hill climbing at 104 evaluations per seed and arm. |
 
-These observations use six seeds per comparison. The archives hold the per-seed scores, selection histories, winner weights, and the exact training and test conditions.
+Most comparisons use six seeds. The optimizer replication uses ten additional seeds, and the frozen-controller timing and feedback studies use twelve winners from the first optimizer comparison. The archives hold the per-seed scores, selection histories, winner weights, and exact training and test conditions.

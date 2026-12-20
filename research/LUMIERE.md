@@ -19,7 +19,7 @@ Use this guide with the evolutionary robotics project’s Experimenter, Analyst,
 - Check the actual motion. A displacement score can reward falling, ballistic motion, sliding, or numerical artifacts. Recover the mechanism with a matched ablation and a view of the rollout.
 - Follow the project's existing protocol and review workflow. A code smoke test, a verified course reproduction, and independent confirmation answer different questions. Record which you completed.
 
-## First research protocol
+## Worked research protocol
 
 **Question.** Does training at two integration resolutions reduce the loss of forward travel when a frozen spring controller is replayed at a finer timestep?
 
@@ -27,4 +27,8 @@ Use this guide with the evolutionary robotics project’s Experimenter, Analyst,
 
 **Success criterion.** The mixed-resolution arm has a smaller median drop across paired seeds, while its median forward displacement at 0.5 ms stays at least as high. Report all paired values. The target is numerical transfer within this simulator.
 
-**Before a larger run.** Reproduce the archived seed-53 loss of travel under timestep refinement and run a two-seed smoke test of the new training schedule. Have another role check the physics budget and hold-out condition before scaling.
+**Observed.** Project 18 used 55,800 training integration steps in each arm and seeds 71–76. Held-out median travel increased from 0.83 m to 1.91 m with alternating training. The signed median drop increased from −0.037 m to −0.018 m. The combined success criterion was missed. Keep those two findings together in the research log.
+
+**Follow-ups.** Projects 22 and 23 tested an agreement penalty and a smooth worst-resolution loss on fresh seeds. The first reduced the median displacement gap and also reduced held-out travel. The second reduced travel and widened the gap in its seed set. Re-run both nominated 0.25 ms checks before proposing a change. The command-tape study in Project 24 and the geometry ranking study in Project 25 give two more examples of comparing mechanisms under controlled interventions.
+
+**Next replication.** Check the integration budget and replay the two seed-71 controllers at the finer step. Recreate the Project 26 optimizer comparison from seeds 131–140. Report its budget and score differences independently of the first six-seed comparison. A next protocol can vary body structure and ask whether the optimizer advantage persists across morphologies.

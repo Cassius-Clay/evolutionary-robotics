@@ -27,6 +27,8 @@ VARIED_TRAIN_CASES = ((0.25, -6.0), (0.5, 0.0), (0.9, 6.0))
 HELD_OUT_CASES = ((0.15, 0.0), (0.36, 9.0), (0.72, -9.0), (1.15, 0.0))
 FAULT_TRAIN_CASES = ((0.5, -6.0, "Front", 450), (0.5, 0.0), (0.5, 6.0, "Back", 450))
 FAULT_TEST_CASES = ((0.5, 0.0, "Left", 300), (0.5, 0.0, "Right", 300), (0.5, 0.0, "Left", 600), (0.5, 0.0, "Right", 600))
+DELAY_TRAIN_CASES = ((0.5, -6.0, None, 500, 0), (0.5, 0.0, None, 500, 4), (0.5, 6.0, None, 500, 12))
+DELAY_TEST_CASES = tuple((0.5, 0.0, None, 500, delay) for delay in (2, 8, 20, 30))
 
 
 class Case(NamedTuple):
@@ -34,13 +36,14 @@ class Case(NamedTuple):
     yaw: float
     disabled_leg: str | None = None
     disable_after: int = 500
+    sensor_delay: int = 0
 
 
 def score(weights, cases, *, assets):
     distances = [
         evaluate(weights, assets=assets, body=BODY, motor_range=MOTOR_RANGE, cpg_cycles=RHYTHM_CYCLES,
                  floor_friction=case.friction, start_yaw=radians(case.yaw), disabled_leg=case.disabled_leg,
-                 disable_after=case.disable_after)
+                 disable_after=case.disable_after, sensor_delay=case.sensor_delay)
         for case in (Case(*row) for row in cases)
     ]
     return float(np.mean(distances))
@@ -63,13 +66,19 @@ def study_config(name):
         return {"hill_climber": (hill_climb, NOMINAL_CASE), "genetic_algorithm": (genetic_search, NOMINAL_CASE)}, ()
     if name == "terrain":
         return {"fixed_floor": (hill_climb, FIXED_TRAIN_CASES), "varied_floor": (hill_climb, VARIED_TRAIN_CASES)}, HELD_OUT_CASES
+    if name == "crossover":
+        return {"mutation_only": (partial(genetic_search, crossover=False), NOMINAL_CASE),
+                "crossover": (genetic_search, NOMINAL_CASE)}, ()
+    if name == "latency_training":
+        return {"live_training": (hill_climb, FIXED_TRAIN_CASES),
+                "delayed_training": (hill_climb, DELAY_TRAIN_CASES)}, DELAY_TEST_CASES
     return {"healthy_training": (hill_climb, FIXED_TRAIN_CASES),
             "fault_training": (hill_climb, FAULT_TRAIN_CASES)}, FAULT_TEST_CASES
 
 
 def main():
     parser = argparse.ArgumentParser(description="Run matched-budget quadruped experiments in PyBullet.")
-    parser.add_argument("study", choices=("genetic", "terrain", "damage"))
+    parser.add_argument("study", choices=("genetic", "terrain", "damage", "crossover", "latency_training"))
     parser.add_argument("--seeds", type=int, nargs="+", default=list(range(21, 27)))
     parser.add_argument("--population", type=int, default=8)
     parser.add_argument("--generations", type=int, default=12)
@@ -95,7 +104,7 @@ def main():
                         trial["held_out_signed_x"] = list(pool.map(
                             partial(score, winner, assets=assets), ((case,) for case in held_out),
                         ))
-                        if args.study == "damage":
+                        if args.study in ("damage", "latency_training"):
                             trial["healthy_replay_signed_x"] = score(winner, NOMINAL_CASE, assets=assets)
                     pair[name] = trial
                     print(seed, name, f"{trial['best']['fitness']:+.4f} m", flush=True)
@@ -105,7 +114,7 @@ def main():
         "study": args.study, "body": BODY, "motor_range": MOTOR_RANGE, "cpg_cycles": RHYTHM_CYCLES,
         "physics_steps": STEPS, "torque_limit": TORQUE_LIMIT, "pybullet_api_version": p.getAPIVersion(),
         "fitness": "Mean signed x displacement across the specified cases. Lower is better.",
-        "case_columns": ["floor_friction", "starting_yaw_degrees", "disabled_leg", "disabled_after_step"],
+        "case_columns": Case._fields,
         "training_cases": {name: [Case(*row) for row in cases] for name, (_method, cases) in config.items()},
         "held_out_cases": [Case(*row) for row in held_out], "runs": results,
     }

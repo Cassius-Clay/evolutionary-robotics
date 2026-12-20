@@ -53,6 +53,14 @@ def one_step(body, weights, steps):
     raise RuntimeError("A line search could not improve this starting controller.")
 
 
+def adam_step(weights, gradient, first, second, step):
+    gradient = gradient / max(1.0, np.linalg.norm(gradient) / 2.0)
+    first = .9 * first + .1 * gradient
+    second = .999 * second + .001 * gradient ** 2
+    direction = (first / (1 - .9 ** step)) / (np.sqrt(second / (1 - .999 ** step)) + 1e-8)
+    return np.clip(weights - .035 * direction, -3.0, 3.0), first, second
+
+
 def train(body, weights, *, steps, iterations):
     first = np.zeros_like(weights)
     second = np.zeros_like(weights)
@@ -68,12 +76,7 @@ def train(body, weights, *, steps, iterations):
             best_loss, best_weights = loss, weights.copy()
         if gradient is None:
             break
-        gradient = gradient / max(1.0, np.linalg.norm(gradient) / 2.0)
-        first = .9 * first + .1 * gradient
-        second = .999 * second + .001 * gradient ** 2
-        step = iteration + 1
-        direction = (first / (1 - .9 ** step)) / (np.sqrt(second / (1 - .999 ** step)) + 1e-8)
-        weights = np.clip(weights - .035 * direction, -3.0, 3.0)
+        weights, first, second = adam_step(weights, gradient, first, second, iteration + 1)
     return best_weights, scores
 
 

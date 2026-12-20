@@ -1,6 +1,6 @@
 # Ludobots Project 11 — Marching to the Beat
 
-The continuation includes [Projects 12–17, the graduate DiffLudobots track, and replication commands](research/README.md).
+The continuation includes [advanced projects, the graduate DiffLudobots track, and replication commands](research/README.md).
 
 This final-project experiment adds a central pattern generator to the quadruped from Project 10. When enabled, a sine wave takes the torso touch channel's place in the controller. The other eight contact channels remain connected. The trace keeps both the real torso contact and the value supplied to the neural net.
 

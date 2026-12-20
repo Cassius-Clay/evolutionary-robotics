@@ -6,9 +6,13 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from evaluation import create_assets
-from research.bullet_studies import BODY, score
+from evaluation import create_assets, evaluate
+from generate import write_dense_brain
+from research.bullet_studies import BODY, MOTOR_RANGE, RHYTHM_CYCLES, score
 from research.diff_projects import check_gradient
+from research.feedback import CASES as FEEDBACK_CASES, replay as feedback_replay
+from research.morphology import TRAIN_STEPS as MORPHOLOGY_STEPS, with_height
+from research.multiresolution import TEST_REFINEMENT, replay
 from research.phototaxis import TEST, TRAIN, evaluate as evaluate_light
 from research.springs import make_body, rollout
 from research.timestep_audit import audit, read_results
@@ -19,6 +23,9 @@ def verify_bullet(directory):
         ("genetic", "26", "genetic_algorithm"),
         ("terrain", "36", "varied_floor"),
         ("damage", "61", "fault_training"),
+        ("crossover", "84", "mutation_only"),
+        ("latency_training", "92", "delayed_training"),
+        ("genetic_replication", "131", "genetic_algorithm"),
     )
     with TemporaryDirectory(prefix="ludobots-replication-") as folder:
         assets = create_assets(Path(folder), BODY)
@@ -39,6 +46,24 @@ def verify_bullet(directory):
                 transfer = [score(winner, (case,), assets=assets) for case in report["held_out_cases"]]
                 np.testing.assert_allclose(transfer, result["held_out_signed_x"], rtol=0, atol=2e-7)
             print(f"{study}, seed {seed}: {actual:+.6f} m. Matched budget and replay verified.")
+        latency = read_results(directory / "latency.json.gz")
+        genetic = read_results(directory / "genetic.json.gz")
+        candidate = genetic["runs"]["26"]["genetic_algorithm"]["best"]["weights"]
+        received = [evaluate(candidate, assets=assets, body=BODY, motor_range=MOTOR_RANGE,
+                             cpg_cycles=RHYTHM_CYCLES, floor_friction=.5, sensor_delay=lag)
+                    for lag in latency["delay_steps"]]
+        np.testing.assert_allclose(received, latency["signed_x_by_seed_and_method_m"]["26"]["genetic_algorithm"],
+                                   rtol=0, atol=2e-7)
+        print("Sensor latency: all five delays for the seed-26 genetic winner reproduced.")
+        feedback = read_results(directory / "feedback.json.gz")
+        brain = Path(folder) / "feedback-verification.nndf"
+        write_dense_brain(brain, candidate, body=BODY)
+        _, commands = feedback_replay(assets, brain, *FEEDBACK_CASES["nominal"])
+        known = feedback["runs"]["26"]["genetic_algorithm"]["slippery"]
+        live = feedback_replay(assets, brain, *FEEDBACK_CASES["slippery"])[0]
+        taped = feedback_replay(assets, brain, *FEEDBACK_CASES["slippery"], commands=commands)[0]
+        np.testing.assert_allclose((live, taped), (known["feedback"], known["command_tape"]), rtol=0, atol=2e-7)
+        print("Feedback: matched command timing and reproduced the slippery-floor comparison.")
 
 
 def verify_phototaxis(directory):
@@ -74,6 +99,26 @@ def verify_differentiation(directory):
                                        rtol=0, atol=2e-7)
     maximum_error = max(abs(row["analytic"] - row["central_difference"]) for row in gradients)
     print(f"DiffLudobots: directional gradient error ≤ {maximum_error:.2g}. Training and finer-step replays verified.")
+    mixed = read_results(directory / "multiresolution.json.gz")
+    assert len(set(mixed["training_integration_steps"].values())) == 1
+    for name in mixed["updates"]:
+        result = mixed["runs"]["71"][name]
+        fine = replay(make_body("braced_box"), result["final_weights"], TEST_REFINEMENT)
+        np.testing.assert_allclose(fine["x_m"], result["held_out_fine"]["x_m"], rtol=0, atol=2e-7)
+    print("Mixed-resolution training: integration budgets and held-out replays verified.")
+    for study, seed in (("resolution_penalty", "101"), ("worst_resolution", "111")):
+        agreement = read_results(directory / f"{study}.json.gz")
+        for result in agreement["runs"][seed].values():
+            unseen = replay(make_body("braced_box"), result["weights"], 16)
+            np.testing.assert_allclose(unseen["x_m"], result["held_out"]["x_m"], rtol=0, atol=2e-7)
+        print(f"{study}: held-out 0.25 ms replays verified.")
+    morphology = read_results(directory / "morphology.json.gz")
+    scaled = with_height(make_body("braced_box"), 1.35)
+    learned = morphology["runs"]["121"]["1.35"]
+    losses = [rollout(scaled, learned["weights"], steps=MORPHOLOGY_STEPS, friction=mu)[1]
+              for mu in morphology["held_out_friction"]]
+    np.testing.assert_allclose(losses, learned["held_out_x_m"], rtol=0, atol=2e-7)
+    print("Morphology: held-out friction replays verified for the taller seed-121 frame.")
 
 
 def main():

@@ -1,4 +1,5 @@
 import time
+from collections import deque
 from math import sin, tau
 from typing import NamedTuple
 
@@ -23,7 +24,9 @@ class Observation(NamedTuple):
 
 class Simulation:
     def __init__(self, client, body, brain_file=None, probe_angle=None, *, world_file=WORLD_FILE,
-                 robot_file=None, motor_range=None, cpg_cycles=0.0):
+                 robot_file=None, motor_range=None, cpg_cycles=0.0, sensor_delay=0):
+        if sensor_delay < 0:
+            raise ValueError("Sensor delay must be nonnegative.")
         self.client = client
         self.body = body
         self.world = World(client, world_file)
@@ -33,6 +36,7 @@ class Simulation:
         self.probe_angle = probe_angle
         self.cpg_cycles = cpg_cycles
         self.step_index = 0
+        self.contact_history = deque(maxlen=sensor_delay + 1) if sensor_delay else None
 
     def step(self, targets, forces):
         if self.layout and targets is not None:
@@ -45,10 +49,16 @@ class Simulation:
         torso_input = float(contacts["Torso"])
         if targets is None:
             inputs = contacts
+            if self.contact_history is not None:
+                if not self.contact_history:
+                    self.contact_history.extend([contacts] * (self.contact_history.maxlen - 1))
+                self.contact_history.append(contacts)
+                inputs = self.contact_history[0]
+                torso_input = float(inputs["Torso"])
             if self.cpg_cycles:
                 phase = ((self.step_index / STEPS) * self.cpg_cycles) % 1.0
                 torso_input = sin(tau * phase)
-                inputs = {**contacts, "Torso": torso_input}
+                inputs = {**inputs, "Torso": torso_input}
             targets = self.robot.think(inputs, self.probe_angle)
             if self.probe_angle is None:
                 targets = tuple(target * self.motor_range for target in targets)
