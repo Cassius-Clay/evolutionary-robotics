@@ -58,10 +58,12 @@ def Create_World(filename=WORLD_FILE):
     pyrosim.End()
 
 
-def Generate_Body(filename=None, *, body="robot"):
+def Generate_Body(filename=None, *, body="robot", quadruped_reach=1.0):
+    if body == "quadruped" and (not np.isfinite(quadruped_reach) or quadruped_reach <= 0):
+        raise ValueError("Quadruped reach must be positive and finite.")
     pyrosim.Start_URDF(str(body_path(body) if filename is None else filename))
     if body == "quadruped":
-        send_quadruped()
+        send_quadruped(quadruped_reach)
     else:
         send_two_legged_robot()
     pyrosim.End()
@@ -78,7 +80,7 @@ def send_two_legged_robot():
         pyrosim.Send_Cube(name=leg, pos=[side * 0.5, 0, 0], size=CUBE_SIZE)
 
 
-def send_quadruped():
+def send_quadruped(reach=1.0):
     pyrosim.Send_Cube(name="Torso", pos=[0, 0, 1], size=CUBE_SIZE)
     for direction, x, y in LEGS:
         leg, foot = f"{direction}Leg", f"{direction}Foot"
@@ -87,11 +89,11 @@ def send_quadruped():
             name=f"Torso_{leg}", parent="Torso", child=leg, type="revolute",
             position=[x * 0.5, y * 0.5, 1], axis=axis,
         )
-        pyrosim.Send_Cube(name=leg, pos=[x * 0.5, y * 0.5, 0],
-                         size=[1 if x else 0.2, 1 if y else 0.2, 0.2])
+        pyrosim.Send_Cube(name=leg, pos=[x * reach * 0.5, y * reach * 0.5, 0],
+                         size=[reach if x else 0.2, reach if y else 0.2, 0.2])
         pyrosim.Send_Joint(
             name=f"{leg}_{foot}", parent=leg, child=foot, type="revolute",
-            position=[x, y, 0], axis=axis,
+            position=[x * reach, y * reach, 0], axis=axis,
         )
         pyrosim.Send_Cube(name=foot, pos=[0, 0, -0.5], size=[0.2, 0.2, 1])
 

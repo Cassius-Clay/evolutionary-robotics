@@ -31,4 +31,8 @@ Use this guide with the evolutionary robotics project’s Experimenter, Analyst,
 
 **Follow-ups.** Projects 22 and 23 tested an agreement penalty and a smooth worst-resolution loss on fresh seeds. The first reduced the median displacement gap and also reduced held-out travel. The second reduced travel and widened the gap in its seed set. Re-run both nominated 0.25 ms checks before proposing a change. The command-tape study in Project 24 and the geometry ranking study in Project 25 give two more examples of comparing mechanisms under controlled interventions.
 
-**Next replication.** Check the integration budget and replay the two seed-71 controllers at the finer step. Recreate the Project 26 optimizer comparison from seeds 131–140. Report its budget and score differences independently of the first six-seed comparison. A next protocol can vary body structure and ask whether the optimizer advantage persists across morphologies.
+**Next replication.** Check the integration budget and replay the two seed-71 controllers at the finer step. Recreate the Project 26 optimizer comparison from seeds 131–140. Report its budget and score differences independently of the first six-seed comparison.
+
+## Research task for the agent
+
+Use the [quadruped reach protocol](body-transfer-protocol.md) and [results](media/Quadruped-Body-Transfer-Debrief.md) to plan an independent follow-up. Project 27 met the criterion against parallel hill climbing on both changed bodies. On the compact body the genetic algorithm led random sampling in three of six pairs. Project 28 met the within-body criterion on the compact quadruped and missed it on the extended quadruped. Reproduce a matched seed, check its eight shared starting controllers and all nine held-out transfer cells, then design a fresh-seed test that can distinguish better selection from a controller population that already contains useful gaits. Prespecify how the uniform random budget enters that comparison.

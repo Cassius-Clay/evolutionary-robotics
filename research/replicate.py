@@ -8,6 +8,7 @@ import numpy as np
 
 from evaluation import create_assets, evaluate
 from generate import write_dense_brain
+from research.body_transfer import create_study_assets
 from research.bullet_studies import BODY, MOTOR_RANGE, RHYTHM_CYCLES, score
 from research.diff_projects import check_gradient
 from research.feedback import CASES as FEEDBACK_CASES, replay as feedback_replay
@@ -64,6 +65,32 @@ def verify_bullet(directory):
         taped = feedback_replay(assets, brain, *FEEDBACK_CASES["slippery"], commands=commands)[0]
         np.testing.assert_allclose((live, taped), (known["feedback"], known["command_tape"]), rtol=0, atol=2e-7)
         print("Feedback: matched command timing and reproduced the slippery-floor comparison.")
+
+
+def verify_body_transfer(directory):
+    report = read_results(directory / "body_transfer.json.gz")
+    budget = report["population"] * (report["generations"] + 1)
+    for trial in report["runs"].values():
+        for candidates in trial["training"].values():
+            assert {result["physics_evaluations"] for result in candidates.values()} == {budget}
+            initial = candidates["genetic_algorithm"]["history"][0]["parent_fitness"]
+            np.testing.assert_allclose(candidates["hill_climber"]["history"][0]["parent_fitness"], initial, atol=2e-7, rtol=0)
+            np.testing.assert_allclose(candidates["random_search"]["batch_fitness"][0], initial, atol=2e-7, rtol=0)
+
+    seed = str(report["seeds"][0])
+    nominated = report["runs"][seed]
+    with TemporaryDirectory(prefix="ludobots-reach-replication-") as folder:
+        assets = create_study_assets(Path(folder), report["reaches_m"])
+        for body, candidates in nominated["training"].items():
+            for candidate in candidates.values():
+                best = candidate["best"]
+                actual = score(best["weights"], report["training_cases"], assets=assets[body])
+                np.testing.assert_allclose(actual, best["fitness"], atol=2e-7, rtol=0)
+            weights = candidates["genetic_algorithm"]["best"]["weights"]
+            for target, expected in nominated["frozen_genetic_transfer"][body].items():
+                actual = [score(weights, (case,), assets=assets[target]) for case in report["held_out_cases"]]
+                np.testing.assert_allclose(actual, expected, atol=2e-7, rtol=0)
+    print(f"Quadruped reach, seed {seed}: shared starts, matched budgets, and nine transfer cells verified.")
 
 
 def verify_phototaxis(directory):
@@ -126,6 +153,7 @@ def main():
     parser.add_argument("--evidence", type=Path, default=Path(__file__).with_name("evidence"))
     args = parser.parse_args()
     verify_bullet(args.evidence)
+    verify_body_transfer(args.evidence)
     verify_phototaxis(args.evidence)
     verify_differentiation(args.evidence)
 

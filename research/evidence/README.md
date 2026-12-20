@@ -10,7 +10,7 @@ These runs used Python 3.12.7, NumPy 1.26.4, Numba 0.60.0, and PyBullet 3.2.7 on
 | Full-circle light training | Widening the training bearings to include two behind the start produced 20 of 36 held-out arrivals, compared with 17 under front-only training. Two seed pairs improved and four tied. |
 | Differentiable robots | Mean positive x travel improved from −0.095 m to +2.941 m for the braced box and from +0.060 m to +1.135 m for the worm. The braced box one-step loss went from 0.719 to 0.228. The maximum directional check error was below 0.000002. |
 | Timestep sensitivity | The frozen seed-53 box travelled 3.021 m at 4 ms and 1.212 m at 0.5 ms over the same simulated duration. The seed-54 box retained about 4.0 m. |
-| Leg failure | Held-out mean leftward travel was 0.157 m for both arms at three decimals. Two seed pairs favoured fault training, two favoured healthy training, and two tied. |
+| Leg failure | Held-out mean leftward travel was 0.157 m for healthy training and 0.156 m for fault training. The difference before rounding was under 0.5 mm. Two seed pairs favoured fault training, two favoured healthy training, and two tied. |
 | Mixed timestep training | Median travel at the held-out 0.5 ms step was 1.906 m after alternating training and 0.834 m after fixed-step training. The signed median drop was −0.018 m after alternating and −0.037 m after fixed-step training. The combined criterion was missed. |
 | Crossover ablation | Mutation-only population search averaged 0.719 m left. With crossover the mean was 0.720 m left. Each method led in three of six pairs. |
 | Sensor latency | Mean leftward travel across 12 frozen quadruped controllers was 0.590 m at zero delay and 0.189 m at 125 ms delay. |
@@ -20,5 +20,7 @@ These runs used Python 3.12.7, NumPy 1.26.4, Numba 0.60.0, and PyBullet 3.2.7 on
 | Feedback versus command replay | Nominal feedback and command tapes replayed identically. On the slippery floor, feedback averaged 0.183 m left, and the tapes averaged 0.305 m. On the grippy floor those means were 0.432 m and 0.531 m. |
 | Spring body ranking | The lowest-loss shape changed after controller learning in five of six paired sets. The taller frame averaged 3.294 m forward at training friction and 2.455 m on two held-out friction settings. |
 | New-seed optimizer replication | The genetic algorithm led in nine of ten new seed pairs. Its mean leftward travel was 0.740 m, compared with 0.338 m for independent hill climbing at 104 evaluations per seed and arm. |
+| Optimizer performance across bodies | The genetic algorithm led hill climbing in 5/6 pairs on the compact body and 6/6 on the nominal and extended bodies. On the compact body, it led uniform random sampling in 3/6 pairs. |
+| Frozen controller transfer | Target-body training improved mean held-out travel on the compact body from 0.302 to 0.511 m and led in 5/6 pairs. On the extended body the means were 0.258 and 0.262 m and target-body training led in 2/6, missing the two-body criterion. |
 
 Most comparisons use six seeds. The optimizer replication uses ten additional seeds, and the frozen-controller timing and feedback studies use twelve winners from the first optimizer comparison. The archives hold the per-seed scores, selection histories, winner weights, and exact training and test conditions.

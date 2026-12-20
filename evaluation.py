@@ -10,10 +10,10 @@ from motors import TORQUE_LIMIT
 from simulation import Simulation
 
 
-def create_assets(directory, body="robot"):
+def create_assets(directory, body="robot", *, quadruped_reach=1.0):
     world, model = directory / "world.sdf", directory / "body.urdf"
     Create_World(world)
-    Generate_Body(model, body=body)
+    Generate_Body(model, body=body, quadruped_reach=quadruped_reach)
     return world, model
 
 
