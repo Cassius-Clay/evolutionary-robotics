@@ -3,13 +3,19 @@ import time
 
 import pybullet as p
 
+from generate import WORLD_FILE
+
 
 STEPS = 1000
 DISPLAY_DELAY = 1 / 60
 
 
+def load_scene(client):
+    return p.loadSDF(str(WORLD_FILE), physicsClientId=client)
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Step an empty PyBullet world.")
+    parser = argparse.ArgumentParser(description="Simulate a single free-floating cube.")
     parser.add_argument("--headless", action="store_true", help="run without a window")
     args = parser.parse_args()
 
@@ -18,6 +24,7 @@ def main():
         parser.exit(1, "Could not connect to PyBullet.\n")
 
     try:
+        load_scene(client)
         for step in range(1, STEPS + 1):
             if not p.isConnected(client):
                 break

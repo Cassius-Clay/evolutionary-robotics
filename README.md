@@ -1,17 +1,16 @@
-# Ludobots Assignment 1 — Simulation
+# Ludobots C. One Link
 
-Open the project in a desktop Terminal and run the simulation with the Python environment already installed on this Mac.
+Run both commands from this checkout with Python 3 and `pybullet` installed.
 
 ```sh
-/opt/anaconda3/bin/python3 simulate.py
+python3 generate.py
+python3 simulate.py
 ```
 
-The window shows PyBullet’s reference grid and coordinate axes. The script advances the empty world 1,000 times, printing the step number and pausing for 1/60 second after each step. Hold Control and drag in the viewport to rotate the camera. Scroll to zoom.
+`generate.py` uses Pyrosim to write `box.sdf`. PyBullet loads the one-metre cube and steps the world for 1,000 iterations. Gravity is zero in this exercise, so the cube stays where it starts until you grab or push it. On macOS, drag the cube to move it.
 
-Run the same 1,000 steps without a window or display pauses with `/opt/anaconda3/bin/python3 simulate.py --headless`.
+Run `python3 simulate.py --headless` for a run without the window or display pauses.
 
-The source is on the local `simulation` Git branch. The accompanying `project-1-camera-demo.mp4` shows a scripted camera orbit and zoom in the native PyBullet window.
+The bundled `pyrosim/` source is from [Josh Bongard's course repository at commit `7594e89`](https://github.com/jbongard/pyrosim/tree/7594e8978d14672b0d09b3905a42eaa88b877ec5). Its SDF writer adds the world element expected by the installed version of PyBullet.
 
-- [Lecture 2, Assignment 1 and the physics simulator](https://www.youtube.com/watch?v=D8_CNBaJlZ8&t=348s)
-- [Ludobots A. Installation](https://www.reddit.com/r/ludobots/wiki/installation/)
-- [Ludobots B. Simulation](https://www.reddit.com/r/ludobots/wiki/simulation/)
+[Ludobots C. One Link](https://www.reddit.com/r/ludobots/wiki/onelink/)
