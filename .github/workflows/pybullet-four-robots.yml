@@ -3,6 +3,7 @@ on:
   push:
     branches: [research/pybullet-four-robots]
     paths:
+      - '.github/workflows/pybullet-four-robots.yml'
       - 'research/pybullet-four-robots/code/**'
       - 'research/pybullet-four-robots/protocols/**'
       - 'research/pybullet-four-robots/prior/frozen.json'
@@ -37,10 +38,12 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install pinned physics and numerical packages
-        run: python -m pip install --only-binary=:all: -r requirements.txt
+        run: |
+          python -m pip install --only-binary=:all: -r requirements.txt
       - name: Replay original designs and run five paired searches
         run: python -u code/study.py "$ROBOT"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           path: research/pybullet-four-robots/results/${{ matrix.robot }}/
           name: pybullet-${{ matrix.robot }}
