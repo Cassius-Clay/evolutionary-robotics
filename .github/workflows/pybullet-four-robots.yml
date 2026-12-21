@@ -1,0 +1,48 @@
+name: Four robots in PyBullet
+on:
+  push:
+    branches: [research/pybullet-four-robots]
+    paths:
+      - 'research/pybullet-four-robots/code/**'
+      - 'research/pybullet-four-robots/protocols/**'
+      - 'research/pybullet-four-robots/prior/frozen.json'
+      - 'research/pybullet-four-robots/requirements.txt'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evolve:
+    name: PyBullet / ${{ matrix.robot }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        robot: [burrower, acrobat, scavenger, amphibian]
+    defaults:
+      run:
+        working-directory: research/pybullet-four-robots
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      NUMBA_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      ROBOT: ${{ matrix.robot }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pinned physics and numerical packages
+        run: python -m pip install --only-binary=:all: -r requirements.txt
+      - name: Replay original designs and run five paired searches
+        run: python -u code/study.py "$ROBOT"
+      - uses: actions/upload-artifact@v4
+        with:
+          path: research/pybullet-four-robots/results/${{ matrix.robot }}/
+          name: pybullet-${{ matrix.robot }}
+          if-no-files-found: error
+          retention-days: 14
