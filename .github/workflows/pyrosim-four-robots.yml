@@ -1,0 +1,47 @@
+name: Ludobots Pyrosim replays
+on:
+  push:
+    branches: [research/pyrosim-four-robots]
+    paths:
+      - '.github/workflows/pyrosim-four-robots.yml'
+      - 'research/pyrosim-four-robots/code/**'
+      - 'research/pyrosim-four-robots/prior/*.json'
+      - 'research/pyrosim-four-robots/requirements.txt'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    name: Pyrosim / ${{ matrix.robot }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        robot: [burrower, acrobat, scavenger, amphibian]
+    defaults:
+      run:
+        working-directory: research/pyrosim-four-robots
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      NUMBA_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      ROBOT: ${{ matrix.robot }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install the physics packages
+        run: |
+          python -m pip install --only-binary=:all: -r requirements.txt
+      - name: Generate Pyrosim models and check each replay twice
+        run: python -u code/replay.py "$ROBOT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pyrosim-${{ matrix.robot }}
+          path: research/pyrosim-four-robots/results/${{ matrix.robot }}/
+          if-no-files-found: error
+          retention-days: 14
